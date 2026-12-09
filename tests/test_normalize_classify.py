@@ -41,6 +41,7 @@ def test_item_key_prefers_url_and_ignores_badges():
     [
         ("Corrigendum: Extension of last date for AFCAT 01/2027", DocType.CORRIGENDUM),
         ("Last date of online application extended to 06 Jan 2027", DocType.CORRIGENDUM),
+        ("Online application window for 10+2 B.Tech Cadet entry is extended upto 29 Jun 26", DocType.CORRIGENDUM),
         ("Marks of Recommended Candidates: CDS (II) 2025", DocType.MARKS),
         ("Cut-off Marks NDA & NA (II) 2025", DocType.CUTOFF),
         ("List of selected candidates to join AFA for courses commencing Jun 2026", DocType.FINAL_SELECTION),

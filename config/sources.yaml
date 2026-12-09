@@ -12,15 +12,20 @@ sources:
   - id: upsc
     name: Union Public Service Commission — What's New
     category: upsc
-    url: https://upsc.gov.in/whats-new
-    allowed_hosts: [upsc.gov.in, www.upsc.gov.in]
-    notes: CDS, NDA, CAPF notifications, written/final results, marks, cut-offs
+    url: https://www.upsc.gov.in/whats-new
+    allowed_hosts: [www.upsc.gov.in, upsc.gov.in]
+    notes: >-
+      CDS, NDA, CAPF notifications, written/final results, marks, cut-offs.
+      2026-12-09 check: upsc.gov.in redirects to www.upsc.gov.in, which returned HTTP 403 to
+      VardiBot from a home connection. Verify the correct notices page and whether the block is UA-based.
 
   - id: afcat
     name: AFCAT (Indian Air Force)
     category: airforce
     url: https://afcat.cdac.in/AFCAT/
-    notes: AFCAT + NCC Special Entry; merit lists and "selected candidates to join AFA"
+    notes: >-
+      AFCAT + NCC Special Entry; merit lists and "selected candidates to join AFA".
+      2026-12-09 check: afcat.cdac.in did not resolve on the local DNS (NXDOMAIN). Verify the current domain.
 
   - id: agniveervayu
     name: Agniveervayu (Indian Air Force)
@@ -38,6 +43,9 @@ sources:
     category: navy
     url: https://www.joinindiannavy.gov.in/
     allowed_hosts: [www.joinindiannavy.gov.in, joinindiannavy.gov.in]
+    notes: >-
+      2026-12-09 check: reachable (HTTP 200); generic parser found 6 items. Joining instructions are
+      issued on individual accounts (login), so they are not public lists.
 
   - id: coastguard
     name: Join Indian Coast Guard

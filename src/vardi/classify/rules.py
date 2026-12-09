@@ -33,6 +33,8 @@ _RULES: list[tuple[DocType, list[str], list[str]]] = [
     (DocType.CORRIGENDUM,
      [r"corrigendum", r"addendum", r"शुद्धि\s*पत्र", r"शुद्धिपत्र",
       r"(last|closing) date.{0,30}extend", r"extension of (last|closing) date",
+      r"(application|registration|window).{0,60}\bextended\b",
+      r"\bextended\s+(up\s*to|upto|till|until)\b",
       r"date.{0,20}(extended|postponed|rescheduled)", r"postpone(d|ment)", r"reschedul"],
      [r"\bamendment\b", r"\brevised\b", r"संशोधन", r"तिथि.{0,15}बढ़"]),
     (DocType.MARKS,

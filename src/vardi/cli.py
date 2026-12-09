@@ -1,0 +1,144 @@
+"""Command-line interface.
+
+    vardi sources                         list configured sources
+    vardi snapshot <id> [--out DIR]       save a source page as an HTML fixture
+    vardi fetch --source <id> --dry-run   fetch + parse + classify, print, store nothing
+    vardi run --once [--source <id>]      one watcher cycle (stores items; baseline first)
+    vardi status                          per-source health from the database
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+from pathlib import Path
+
+from vardi.classify.rules import classify
+from vardi.config import get_source, load_sources
+from vardi.fetch.client import FetchError, PoliteFetcher
+from vardi.parse.parsers import parse_page
+
+FIXTURE_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "html"
+
+
+def _print(s: str = "") -> None:
+    sys.stdout.buffer.write((s + "\n").encode("utf-8", errors="replace"))
+
+
+def cmd_sources(_args) -> int:
+    for s in load_sources():
+        flag = "verified" if s.verified else "UNVERIFIED"
+        state = "" if s.enabled else " (disabled)"
+        _print(f"{s.id:18} {s.category:10} {s.parser:7} every {s.interval_min:>3}m  {flag:10} {s.url}{state}")
+    return 0
+
+
+async def _fetch_html(source_id: str) -> tuple[str, str]:
+    src = get_source(source_id)
+    async with PoliteFetcher() as f:
+        res = await f.fetch(src.url)
+    if res.status >= 400:
+        raise FetchError(f"HTTP {res.status}")
+    return res.text(), res.url
+
+
+def cmd_snapshot(args) -> int:
+    html, _ = asyncio.run(_fetch_html(args.source))
+    out = Path(args.out) if args.out else FIXTURE_DIR / args.source
+    out.mkdir(parents=True, exist_ok=True)
+    from datetime import date
+
+    path = out / f"{date.today().isoformat()}.html"
+    path.write_text(html, encoding="utf-8")
+    _print(f"saved {path} ({len(html)} chars)")
+    return 0
+
+
+def cmd_fetch(args) -> int:
+    if not args.dry_run:
+        _print("only --dry-run is supported here; use `vardi run --once` to store items")
+        return 2
+    src = get_source(args.source)
+    html, final_url = asyncio.run(_fetch_html(args.source))
+    res = parse_page(html, final_url, src)
+    _print(f"{src.id}: {len(res.items)} items via {res.parser_used}"
+           + (" (FELL BACK)" if res.fell_back else ""))
+    for w in res.warnings:
+        _print(f"  warning: {w}")
+    for it in res.items[: args.limit]:
+        c = classify(it.title)
+        _print(f"  [{c.type.value:17} {c.confidence:.1f}] {it.title[:90]}")
+        if it.url:
+            _print(f"      {it.url}")
+    return 0
+
+
+def cmd_run(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.pipeline import run_source_once
+
+    if not args.once:
+        _print("continuous mode arrives with the scheduler; use --once")
+        return 2
+    sources = [get_source(args.source)] if args.source else [s for s in load_sources() if s.enabled]
+    session = init_db(make_engine(args.db))()
+
+    async def go():
+        async with PoliteFetcher() as f:
+            results = await asyncio.gather(*(run_source_once(f, session, s) for s in sources))
+        return results
+
+    for r in asyncio.run(go()):
+        extra = f" baseline={r.diff.baseline}" if r.diff else ""
+        _print(f"{r.source_id:18} {r.status:12} new={len(r.new_items)}{extra}"
+               + (f"  error={r.error}" if r.error else ""))
+        for it in r.new_items:
+            _print(f"    + [{it.type}] {it.title_norm[:90]}")
+    return 0
+
+
+def cmd_status(args) -> int:
+    from sqlalchemy import select
+
+    from vardi.db.models import SourceState, init_db, make_engine
+
+    session = init_db(make_engine(args.db))()
+    for st in session.scalars(select(SourceState).order_by(SourceState.id)):
+        last = st.last_success_at.strftime("%Y-%m-%d %H:%M") if st.last_success_at else "never"
+        _print(f"{st.id:18} {st.status:9} last_ok={last:16} items={st.last_item_count or 0:<4} "
+               f"{st.last_error or ''}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("sources").set_defaults(func=cmd_sources)
+    sp = sub.add_parser("snapshot")
+    sp.add_argument("source")
+    sp.add_argument("--out")
+    sp.set_defaults(func=cmd_snapshot)
+    fp = sub.add_parser("fetch")
+    fp.add_argument("--source", required=True)
+    fp.add_argument("--dry-run", action="store_true")
+    fp.add_argument("--limit", type=int, default=40)
+    fp.set_defaults(func=cmd_fetch)
+    rp = sub.add_parser("run")
+    rp.add_argument("--once", action="store_true")
+    rp.add_argument("--source")
+    rp.add_argument("--db")
+    rp.set_defaults(func=cmd_run)
+    stp = sub.add_parser("status")
+    stp.add_argument("--db")
+    stp.set_defaults(func=cmd_status)
+    args = p.parse_args(argv)
+    try:
+        return args.func(args)
+    except (FetchError, KeyError) as exc:
+        _print(f"error: {exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
