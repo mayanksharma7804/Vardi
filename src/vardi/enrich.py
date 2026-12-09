@@ -1,0 +1,60 @@
+"""Enrich a new item: link it to an exam, read its PDF, extract fields, record facts."""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from vardi.db.models import Document, Item
+from vardi.docs.store import DOCS_DIR, StoredDoc, download_pdf
+from vardi.docs.text import extract_text
+from vardi.exams.facts import Change, record_facts
+from vardi.exams.linker import link
+from vardi.extract.fields import ExtractionResult, extract_fields
+from vardi.fetch.client import FetchError, PoliteFetcher
+
+log = logging.getLogger("vardi.enrich")
+_PDF_URL = re.compile(r"(?i)\.pdf(\?|$)")
+
+
+@dataclass
+class Enrichment:
+    exam_key: str | None = None
+    doc: StoredDoc | None = None
+    result: ExtractionResult | None = None
+    changes: list[Change] = field(default_factory=list)
+    error: str | None = None
+
+
+async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
+                      docs_dir: Path = DOCS_DIR) -> Enrichment:
+    en = Enrichment()
+    lk = link(item.title_norm)
+    if lk is not None:
+        item.exam_key = en.exam_key = lk.key
+    if not item.url or not _PDF_URL.search(item.url):
+        return en
+    try:
+        en.doc = await download_pdf(fetcher, item.url, docs_dir=docs_dir)
+        text = extract_text(en.doc.path)
+    except (FetchError, Exception) as exc:  # a bad PDF must never block the alert
+        en.error = f"{type(exc).__name__}: {exc}"
+        log.warning("enrich failed for item %s: %s", item.id, en.error)
+        return en
+    item.document_sha256 = en.doc.sha256
+    if session.get(Document, en.doc.sha256) is None:
+        session.add(Document(sha256=en.doc.sha256, url=en.doc.url, size=en.doc.size,
+                             pages=len(text.pages),
+                             scanned_pages=",".join(map(str, text.scanned_pages)) or None,
+                             http_last_modified=en.doc.last_modified))
+    en.result = extract_fields(text.texts())
+    # Only cycle-specific keys get facts; a bare family ("afcat") is too vague to update.
+    if lk is not None and lk.cycle:
+        en.changes = record_facts(session, lk.key, en.result, document_sha256=en.doc.sha256,
+                                  item_id=item.id)
+    session.flush()
+    return en

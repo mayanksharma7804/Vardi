@@ -10,11 +10,14 @@ import asyncio
 import logging
 import random
 import time
+from pathlib import Path
 
 import httpx
 from sqlalchemy.orm import Session
 
 from vardi.config import Source, load_sources
+from vardi.docs.store import DOCS_DIR
+from vardi.enrich import Enrichment, enrich_item
 from vardi.fetch.client import PoliteFetcher
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
@@ -28,12 +31,15 @@ log = logging.getLogger("vardi.worker")
 NO_ALERT_SOURCES = {"employment-news"}
 
 
-def queue_alerts(session: Session, result: CycleResult, source: Source, settings: Settings) -> int:
+def queue_alerts(session: Session, result: CycleResult, source: Source, settings: Settings,
+                 enrichments: dict[int, Enrichment] | None = None) -> int:
     queued = 0
+    enrichments = enrichments or {}
     if settings.channel_id and source.id not in NO_ALERT_SOURCES:
         for item in result.new_items:
+            text = format_item_alert(item, source, enrichments.get(item.id))
             queued += enqueue(session, key=f"item:{item.id}:channel", chat_id=settings.channel_id,
-                              kind="item", text=format_item_alert(item, source), item_id=item.id)
+                              kind="item", text=text, item_id=item.id)
     if settings.admin_chat_id and result.status == "degraded":
         reason = (result.diff.suspicious if result.diff and result.diff.suspicious
                   else "parser fell back to generic")
@@ -45,11 +51,17 @@ def queue_alerts(session: Session, result: CycleResult, source: Source, settings
 
 
 async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Source],
-                    settings: Settings, telegram: TelegramClient | None) -> list[CycleResult]:
+                    settings: Settings, telegram: TelegramClient | None, *,
+                    docs_dir: Path = DOCS_DIR) -> list[CycleResult]:
     results = await asyncio.gather(*(run_source_once(fetcher, session, s) for s in sources))
     by_id = {s.id: s for s in sources}
     for r in results:
-        queue_alerts(session, r, by_id[r.source_id], settings)
+        enrichments = {}
+        if r.source_id not in NO_ALERT_SOURCES:
+            for item in r.new_items:
+                enrichments[item.id] = await enrich_item(session, fetcher, item, docs_dir=docs_dir)
+        session.commit()
+        queue_alerts(session, r, by_id[r.source_id], settings, enrichments)
     if telegram is not None:
         await drain(session, telegram)
     return list(results)

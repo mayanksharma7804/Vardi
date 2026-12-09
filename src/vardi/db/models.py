@@ -80,6 +80,8 @@ class Item(Base):
     type: Mapped[str] = mapped_column(String(32))
     type_conf: Mapped[float] = mapped_column(Float)
     is_baseline: Mapped[bool] = mapped_column(Boolean, default=False)
+    exam_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    document_sha256: Mapped[str | None] = mapped_column(String(64))
 
 
 def make_engine(db_path: Path | str | None = None) -> Engine:
@@ -151,3 +153,16 @@ class Fact(Base):
     item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id"))
     valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     superseded_by: Mapped[int | None] = mapped_column(ForeignKey("facts.id"))
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
+    url: Mapped[str] = mapped_column(Text)
+    size: Mapped[int] = mapped_column(Integer)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    scanned_pages: Mapped[str | None] = mapped_column(Text)  # comma-separated page numbers
+    http_last_modified: Mapped[str | None] = mapped_column(String(128))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    tg_file_id: Mapped[str | None] = mapped_column(String(256))
