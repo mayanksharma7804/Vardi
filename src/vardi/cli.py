@@ -113,6 +113,23 @@ def cmd_status(args) -> int:
     return 0
 
 
+def cmd_timeline(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.exams.lifecycle import timeline
+
+    session = init_db(make_engine(args.db))()
+    _print(timeline(session, args.exam_key).render())
+    return 0
+
+
+def cmd_check(args) -> int:
+    from vardi.check.domain import official_hosts
+    from vardi.check.scam import check_text
+
+    _print(check_text(args.text, official_hosts(load_sources())).summary())
+    return 0
+
+
 def cmd_worker(args) -> int:
     import logging
 
@@ -151,6 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     stp = sub.add_parser("status")
     stp.add_argument("--db")
     stp.set_defaults(func=cmd_status)
+    tp = sub.add_parser("timeline", help="lifecycle of one exam cycle, e.g. afcat-2027-1")
+    tp.add_argument("exam_key")
+    tp.add_argument("--db")
+    tp.set_defaults(func=cmd_timeline)
+    cp = sub.add_parser("check", help="is this link/message from an official source? (never opens links)")
+    cp.add_argument("text")
+    cp.set_defaults(func=cmd_check)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)

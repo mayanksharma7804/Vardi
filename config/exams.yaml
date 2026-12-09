@@ -6,6 +6,9 @@
 #   - course: "TGC-145", "TES-55"  (Army technical entries)
 #   - month:  "Jan 2027 course"    (Navy entries)
 #   - year:   "2027"               (yearly exams)
+# Optional lifecycle keys (used by /status):
+#   stages:     ordered stages this family goes through (default: all)
+#   not_public: stages that happen but are never published publicly
 
 families:
   - id: afcat
@@ -41,9 +44,17 @@ families:
   - id: navy-btech
     aliases: ["10\\+2 B\\.?\\s*Tech", "B\\.?\\s*Tech Cadet Entry"]
     cycle: month
+    # Unverified: from the project owner's experience. Confirm against the
+    # joinindiannavy.gov.in archive before relying on it (PLAN.md D13).
+    not_public: [final_result, final_selection]
+    not_public_note: "No public merit list; joining letters go directly to candidates by email."
   - id: navy-ssc
     aliases: ["SSC \\(various entries\\)", "SSC Executive", "SSC IT", "Short Service Commission.*Navy"]
     cycle: month
+    # Unverified: from the project owner's experience. Confirm against the
+    # joinindiannavy.gov.in archive before relying on it (PLAN.md D13).
+    not_public: [final_result, final_selection]
+    not_public_note: "No public merit list; joining letters go directly to candidates by email."
   - id: navy-agniveer
     aliases: ["AVR\\s*\\(SSR\\)", "AVR\\s*\\(MR\\)", "Agniveer\\s*\\(SSR\\)", "Agniveer\\s*\\(MR\\)", "INET"]
     cycle: year
