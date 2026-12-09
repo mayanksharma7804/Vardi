@@ -1,0 +1,23 @@
+[Unit]
+Description=Vardi watcher worker (fetch official sources, send alerts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vardi
+WorkingDirectory=/opt/vardi
+EnvironmentFile=/opt/vardi/.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/vardi/.venv/bin/vardi worker
+Restart=always
+RestartSec=30
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/vardi /opt/vardi/data
+
+[Install]
+WantedBy=multi-user.target
