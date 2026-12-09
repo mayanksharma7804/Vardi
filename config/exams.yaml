@@ -1,0 +1,67 @@
+# Exam families and the aliases used to recognise them in notice titles and PDFs.
+# Order matters: more specific families come first (e.g. "SSC Tech" before "SSC").
+# cycle: how a cycle is written for this family
+#   - slash:  "01/2027"            (AFCAT, Agniveervayu intakes)
+#   - roman:  "(I) 2027" / "II 2027" (UPSC CDS, NDA)
+#   - course: "TGC-145", "TES-55"  (Army technical entries)
+#   - month:  "Jan 2027 course"    (Navy entries)
+#   - year:   "2027"               (yearly exams)
+
+families:
+  - id: afcat
+    aliases: ["AFCAT", "Air Force Common Admission Test", "वायु सेना सामान्य प्रवेश परीक्षा"]
+    cycle: slash
+  - id: agniveervayu
+    aliases: ["Agniveervayu", "Agniveer Vayu", "अग्निवीरवायु"]
+    cycle: slash
+  - id: nda
+    aliases: ["NDA", "National Defence Academy", "राष्ट्रीय रक्षा अकादमी"]
+    cycle: roman
+  - id: cds
+    aliases: ["CDS", "CDSE", "Combined Defence Services", "सम्मिलित रक्षा सेवा"]
+    cycle: roman
+  - id: capf-ac
+    aliases: ["CAPF", "Central Armed Police Forces (Assistant Commandants)", "CAPF \\(AC\\)"]
+    cycle: year
+  - id: tgc
+    aliases: ["TGC", "Technical Graduate Course"]
+    cycle: course
+  - id: tes
+    aliases: ["TES", "10\\+2 Technical Entry Scheme", "Technical Entry Scheme"]
+    cycle: course
+  - id: ssc-tech
+    aliases: ["SSC\\s*\\(?Tech\\)?", "SSCW\\s*\\(?Tech\\)?", "Short Service Commission \\(Tech"]
+    cycle: course
+  - id: jag
+    aliases: ["JAG", "Judge Advocate General"]
+    cycle: course
+  - id: ncc-army
+    aliases: ["NCC Special Entry"]
+    cycle: course
+  - id: navy-btech
+    aliases: ["10\\+2 B\\.?\\s*Tech", "B\\.?\\s*Tech Cadet Entry"]
+    cycle: month
+  - id: navy-ssc
+    aliases: ["SSC \\(various entries\\)", "SSC Executive", "SSC IT", "Short Service Commission.*Navy"]
+    cycle: month
+  - id: navy-agniveer
+    aliases: ["AVR\\s*\\(SSR\\)", "AVR\\s*\\(MR\\)", "Agniveer\\s*\\(SSR\\)", "Agniveer\\s*\\(MR\\)", "INET"]
+    cycle: year
+  - id: army-agniveer
+    aliases: ["Agniveer.*Army", "Army Agniveer", "Agnipath.*Army"]
+    cycle: year
+  - id: icg-ac
+    aliases: ["Assistant Commandant", "Coast Guard.*\\bAC\\b"]
+    cycle: year
+  - id: icg-navik
+    aliases: ["Navik", "Yantrik", "CGEPT"]
+    cycle: year
+  - id: ta-officer
+    aliases: ["Territorial Army"]
+    cycle: year
+  - id: ssc-gd
+    aliases: ["Constable \\(GD\\)", "GD Constable", "Constable GD"]
+    cycle: year
+  - id: ssc-cpo
+    aliases: ["Sub-?Inspector.*CAPF", "SI in Delhi Police", "\\bCPO\\b"]
+    cycle: year
