@@ -1,0 +1,89 @@
+# Official sources Vardi watches.
+#
+# Every URL below is a starting point written from memory during planning and MUST be
+# verified in a browser before it is enabled in production (set `verified: true` once done).
+# Some sites have changed domains in recent years.
+#
+# parser: "generic" collects every notice/PDF link on the page (good fallback);
+#         "css" uses the `selectors` block for a precise, row-by-row parse.
+# allowed_hosts: exact hostnames only — never a whole parent domain like cdac.in.
+
+sources:
+  - id: upsc
+    name: Union Public Service Commission — What's New
+    category: upsc
+    url: https://upsc.gov.in/whats-new
+    allowed_hosts: [upsc.gov.in, www.upsc.gov.in]
+    notes: CDS, NDA, CAPF notifications, written/final results, marks, cut-offs
+
+  - id: afcat
+    name: AFCAT (Indian Air Force)
+    category: airforce
+    url: https://afcat.cdac.in/AFCAT/
+    notes: AFCAT + NCC Special Entry; merit lists and "selected candidates to join AFA"
+
+  - id: agniveervayu
+    name: Agniveervayu (Indian Air Force)
+    category: airforce
+    url: https://agnipathvayu.cdac.in/AV/
+
+  - id: army
+    name: Join Indian Army
+    category: army
+    url: https://joinindianarmy.nic.in/
+    notes: TES, TGC, SSC Tech, JAG, NCC, Agniveer; merit lists under Officers Selection. Confirm .nic.in vs .gov.in
+
+  - id: navy
+    name: Join Indian Navy
+    category: navy
+    url: https://www.joinindiannavy.gov.in/
+    allowed_hosts: [www.joinindiannavy.gov.in, joinindiannavy.gov.in]
+
+  - id: coastguard
+    name: Join Indian Coast Guard
+    category: coastguard
+    url: https://joinindiancoastguard.cdac.in/
+
+  - id: territorial-army
+    name: Territorial Army
+    category: army
+    url: https://territorialarmy.in/
+
+  - id: ssc
+    name: Staff Selection Commission
+    category: ssc
+    url: https://ssc.gov.in/
+    notes: GD Constable, CPO (SI in CAPF/Delhi Police)
+
+  - id: bsf
+    name: Border Security Force — Recruitment
+    category: capf
+    url: https://rectt.bsf.gov.in/
+
+  - id: crpf
+    name: Central Reserve Police Force — Recruitment
+    category: capf
+    url: https://rect.crpf.gov.in/
+
+  - id: itbp
+    name: ITBP — Recruitment
+    category: capf
+    url: https://recruitment.itbpolice.nic.in/
+
+  - id: cisf
+    name: CISF — Recruitment
+    category: capf
+    url: https://cisfrectt.cisf.gov.in/
+
+  - id: assam-rifles
+    name: Assam Rifles — Recruitment
+    category: capf
+    url: https://www.assamrifles.gov.in/
+    allowed_hosts: [www.assamrifles.gov.in, assamrifles.gov.in]
+
+  - id: employment-news
+    name: Employment News (weekly cross-check)
+    category: other
+    url: https://www.employmentnews.gov.in/
+    interval_min: 360
+    notes: Used to measure recall, not for alerts
