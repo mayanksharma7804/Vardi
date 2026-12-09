@@ -35,6 +35,7 @@ class Cycle:
     apply_end: date | None = None
     flying: bool = False
     projected: bool = False
+    apply_start: date | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,8 @@ class EntryRule:
     # qualification the person must hold by course start, e.g. "12th_pcm", "graduate", "btech"
     qualification: str | None = None
     final_year_allowed: bool = True
+    lesser_known: bool = False
+    pitch: str = ""  # one line shown in "Have you heard of these?"
 
 
 @dataclass(frozen=True)
