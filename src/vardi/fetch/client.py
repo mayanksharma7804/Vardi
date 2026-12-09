@@ -15,6 +15,7 @@ import asyncio
 import time
 import urllib.robotparser
 from dataclasses import dataclass, field
+from typing import Self
 from urllib.parse import urlsplit
 
 import httpx
@@ -99,7 +100,7 @@ class PoliteFetcher:
             transport=transport,
         )
 
-    async def __aenter__(self) -> PoliteFetcher:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *exc) -> None:
