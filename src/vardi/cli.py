@@ -5,12 +5,14 @@
     vardi fetch --source <id> --dry-run   fetch + parse + classify, print, store nothing
     vardi run --once [--source <id>]      one watcher cycle (stores items; baseline first)
     vardi status                          per-source health from the database
+    vardi worker                          run forever: watch sources, send alerts (VM only)
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import sys
 from pathlib import Path
 
@@ -111,6 +113,23 @@ def cmd_status(args) -> int:
     return 0
 
 
+def cmd_worker(args) -> int:
+    import logging
+
+    from vardi.db.models import init_db, make_engine
+    from vardi.settings import load_settings
+    from vardi.worker import run_forever
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    settings = load_settings()
+    if not settings.telegram_enabled:
+        _print("warning: Telegram not configured (VARDI_BOT_TOKEN / VARDI_CHANNEL_ID); alerts only stored")
+    session = init_db(make_engine(args.db or settings.db_path))()
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(run_forever(session, settings))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -132,6 +151,9 @@ def main(argv: list[str] | None = None) -> int:
     stp = sub.add_parser("status")
     stp.add_argument("--db")
     stp.set_defaults(func=cmd_status)
+    wp = sub.add_parser("worker")
+    wp.add_argument("--db")
+    wp.set_defaults(func=cmd_worker)
     args = p.parse_args(argv)
     try:
         return args.func(args)

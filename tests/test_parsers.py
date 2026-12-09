@@ -19,7 +19,7 @@ def test_generic_parser_finds_notices_and_skips_noise():
     assert any(t.startswith("Corrigendum") for t in titles)
     assert any("Merit list for courses commencing Jun 2026" in t for t in titles)  # "Click here" row text
     assert "Written Result AFCAT 02/2026" in titles
-    assert not any("Photo Gallery" in t or "Home" == t or "Privacy" in t for t in titles)
+    assert not any("Photo Gallery" in t or t == "Home" or "Privacy" in t for t in titles)
     assert not any("Share on social media" in t for t in titles)  # off-site link
     urls = {i.url for i in items}
     assert "https://portal.example.gov.in/docs/AFCAT_01_2027_Notification.pdf" in urls

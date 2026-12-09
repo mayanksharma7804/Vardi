@@ -1,0 +1,43 @@
+"""Minimal Telegram Bot API client for sending messages (the interactive bot comes later)."""
+
+from __future__ import annotations
+
+import httpx
+
+API = "https://api.telegram.org"
+
+
+class TelegramError(Exception):
+    def __init__(self, message: str, retry_after: int | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class TelegramClient:
+    def __init__(self, token: str, *, transport: httpx.AsyncBaseTransport | None = None):
+        if not token:
+            raise ValueError("Telegram bot token is empty (set VARDI_BOT_TOKEN)")
+        self._base = f"{API}/bot{token}"
+        self._client = httpx.AsyncClient(timeout=20, transport=transport)
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def send_message(self, chat_id: str, text: str) -> dict:
+        try:
+            resp = await self._client.post(
+                f"{self._base}/sendMessage",
+                json={"chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                      "link_preview_options": {"is_disabled": True}},
+            )
+        except httpx.HTTPError as exc:
+            raise TelegramError(f"network error: {exc.__class__.__name__}") from exc
+        try:
+            data = resp.json()
+        except ValueError:
+            raise TelegramError(f"HTTP {resp.status_code}, non-JSON body") from None
+        if not data.get("ok"):
+            retry = (data.get("parameters") or {}).get("retry_after")
+            # Never include the token-bearing URL in errors or logs.
+            raise TelegramError(f"{resp.status_code}: {data.get('description', 'error')}", retry)
+        return data["result"]

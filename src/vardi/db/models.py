@@ -105,3 +105,26 @@ def make_engine(db_path: Path | str | None = None) -> Engine:
 def init_db(engine: Engine) -> sessionmaker:
     Base.metadata.create_all(engine)
     return sessionmaker(engine, expire_on_commit=False)
+
+
+class Outbox(Base):
+    """Every outgoing message goes through here first (idempotent, crash-safe delivery).
+
+    The idempotency key (e.g. ``item:<id>:channel``) is unique, so the same alert can
+    never be queued twice, and a crash between "send" and "mark sent" at worst re-sends
+    one message instead of losing it.
+    """
+
+    __tablename__ = "outbox"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), unique=True)
+    chat_id: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("items.id"))
