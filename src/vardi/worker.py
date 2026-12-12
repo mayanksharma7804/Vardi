@@ -21,6 +21,7 @@ from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
 from vardi.lists.store import notify_watchers
+from vardi.notify.admin import queue_admin_summary
 from vardi.notify.digest import queue_sitrep
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
@@ -123,6 +124,8 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
                 await ping_healthcheck(settings.healthcheck_url)
             if settings.channel_id and queue_sitrep(session, settings.channel_id,
                                                     exclude_sources=NO_ALERT_SOURCES):
+                session.commit()
+            if settings.admin_chat_id and queue_admin_summary(session, settings.admin_chat_id):
                 session.commit()
             if not due and telegram is not None:
                 await drain(session, telegram)  # due retries, reminders and the SitRep
