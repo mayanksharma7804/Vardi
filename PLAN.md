@@ -467,7 +467,7 @@ Vardi/
   explorer/  index.html app.js   (GitHub Pages)
   tests/     fixtures/{html,pdf,lists}/  test_*.py
   eval/      labels/{fields,lists,titles}/  backtest_projection.py  run_eval.py  reports/
-  deploy/    vardi-worker.service vardi-bot.service vardi-api.service Caddyfile backup.sh
+  deploy/    vardi-worker.service vardi-bot.service vardi-api.service vardi-backup.{service,timer} Caddyfile
 ```
 
 ## 9. Build phases
@@ -493,6 +493,7 @@ live early matters because latency and accuracy data only start once the watcher
 4. Admin daily summary (per-source health, list count-check failures)
 5. Alembic migrations, before the first deploy
 6. Fake-site integration test on port 8011 (PLAN §14.2)
+7. Added later: nightly integrity-checked backups (`vardi backup` + timer), Tesseract OCR for scanned pages (`VARDI_OCR=1`, low-confidence pages abstain), catalogue-vs-notice mismatch and "notified but not in the catalogue" lines in the admin summary, anonymous usage counters (`vardi usage`), `/privacy`, Telegram command menu
 
 **Phase 3: explorer** ✅ code done (publishing waits for Pages to be enabled)
 - GitHub Pages site (vanilla JS) reading `entries.json` and `cycles.json`; eligibility buckets and the attempts timeline, computed in the browser
@@ -506,11 +507,11 @@ live early matters because latency and accuracy data only start once the watcher
 **Phase 5: catalogue data (you + code review)**
 - Fill `config/entries.yaml` (~40 entries) from the latest official notifications, every rule cited
 - Confirm the Navy 10+2 B.Tech and Navy SSC `not_public` flags against the official archive
-- Projection backtest on past notifications' DOB windows
+- Projection backtest on past notifications' DOB windows (code ✅ `vardi eval projection`; needs 3+ cited cycles per entry, with `exam_key` set so mismatches are reported)
 
 **Phase 6: evaluation and launch** (tooling ✅ done; labels and launch wait on you)
 - Hand-labelled sets with no pre-fill: 60–100 PDFs for fields, 10–15 lists for rows, 300 titles (formats and rules in `eval/labels/README.md`)
-- ✅ `vardi eval [titles|fields|lists|projection|all]`: metrics tables (§10) with baselines; ✅ `vardi latency` and `vardi competitor` (manual lead/lag log). Optional free LLM fallback comparison not built
+- ✅ `vardi eval [titles|fields|lists|projection|all]`: metrics tables (§10) with baselines; ✅ `vardi latency` (detection from HTTP Last-Modified, pipeline p50/p95) and `vardi competitor` (manual lead/lag log); ✅ `vardi usage` (anonymous counters, 7-day return rate). Optional free LLM fallback comparison not built
 - README results table, architecture diagram, limitations, demo GIF, launch post
 
 **Phase 7: run and measure (about 3 weeks, 1–2 hours a day)**

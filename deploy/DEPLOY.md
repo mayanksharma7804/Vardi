@@ -45,6 +45,7 @@ The worker and the bot share one SQLite file in WAL mode. Only one bot process m
 poll a token at a time (Telegram rejects a second `getUpdates` caller).
 
 Check health: `vardi status`, the admin Telegram chat, and healthchecks.io.
+Numbers for the README: `vardi latency`, `vardi usage`, `vardi eval all` (all take `--db $VARDI_DB` except eval).
 
 ## Backups
 
