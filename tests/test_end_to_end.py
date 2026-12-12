@@ -11,7 +11,7 @@ from pdfgen import make_pdf
 from sqlalchemy import select
 
 from vardi.config import Source
-from vardi.db.models import Document, Item, init_db, make_engine
+from vardi.db.models import Document, Item, Outbox, init_db, make_engine
 from vardi.exams.facts import history
 from vardi.fetch.client import PoliteFetcher
 from vardi.notify.telegram import TelegramClient
@@ -90,3 +90,7 @@ def test_watcher_flow(tmp_path):
     assert notif.exam_key == "afcat-2027-1" and notif.document_sha256
     assert s.get(Document, notif.document_sha256).pages == 1
     assert len(list(tmp_path.glob("*.pdf"))) == 2
+    # reminders follow the corrigendum: nothing unsent still points at the old last date
+    unsent = s.scalars(select(Outbox.idempotency_key).where(
+        Outbox.kind == "reminder", Outbox.sent_at.is_(None))).all()
+    assert not [k for k in unsent if "2026-12-30" in k]

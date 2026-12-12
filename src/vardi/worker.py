@@ -21,6 +21,7 @@ from vardi.enrich import Enrichment, enrich_item
 from vardi.fetch.client import PoliteFetcher
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
+from vardi.notify.reminders import REMINDER_FIELDS, schedule_reminders
 from vardi.notify.telegram import TelegramClient
 from vardi.pipeline import CycleResult, run_source_once
 from vardi.settings import Settings
@@ -50,6 +51,17 @@ def queue_alerts(session: Session, result: CycleResult, source: Source, settings
     return queued
 
 
+def update_reminders(session: Session, settings: Settings, enrichments: dict[int, Enrichment]) -> int:
+    """Re-plan channel reminders for every exam whose deadlines just changed."""
+    if not settings.channel_id:
+        return 0
+    keys = {en.exam_key for en in enrichments.values()
+            if en.exam_key and any(c.field in REMINDER_FIELDS for c in en.changes)}
+    queued = sum(schedule_reminders(session, k, settings.channel_id).queued for k in sorted(keys))
+    session.commit()
+    return queued
+
+
 async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Source],
                     settings: Settings, telegram: TelegramClient | None, *,
                     docs_dir: Path = DOCS_DIR) -> list[CycleResult]:
@@ -62,6 +74,7 @@ async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Sour
                 enrichments[item.id] = await enrich_item(session, fetcher, item, docs_dir=docs_dir)
         session.commit()
         queue_alerts(session, r, by_id[r.source_id], settings, enrichments)
+        update_reminders(session, settings, enrichments)
     if telegram is not None:
         await drain(session, telegram)
     return list(results)

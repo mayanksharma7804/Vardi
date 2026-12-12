@@ -122,6 +122,20 @@ def cmd_timeline(args) -> int:
     return 0
 
 
+def cmd_ics(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.notify.ics import build_calendar
+
+    session = init_db(make_engine(args.db))()
+    ics = build_calendar(session, args.exam_keys)
+    if args.output:
+        Path(args.output).write_bytes(ics.encode("utf-8"))
+        _print(f"wrote {args.output}")
+    else:
+        _print(ics)
+    return 0
+
+
 def cmd_check(args) -> int:
     from vardi.check.domain import official_hosts
     from vardi.check.scam import check_text
@@ -172,6 +186,11 @@ def main(argv: list[str] | None = None) -> int:
     tp.add_argument("exam_key")
     tp.add_argument("--db")
     tp.set_defaults(func=cmd_timeline)
+    ip = sub.add_parser("ics", help="calendar of deadlines for exam cycles, e.g. afcat-2027-1")
+    ip.add_argument("exam_keys", nargs="+")
+    ip.add_argument("--db")
+    ip.add_argument("-o", "--output")
+    ip.set_defaults(func=cmd_ics)
     cp = sub.add_parser("check", help="is this link/message from an official source? (never opens links)")
     cp.add_argument("text")
     cp.set_defaults(func=cmd_check)
