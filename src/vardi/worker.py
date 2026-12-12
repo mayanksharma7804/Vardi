@@ -86,7 +86,16 @@ def update_reminders(session: Session, settings: Settings, enrichments: dict[int
 async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Source],
                     settings: Settings, telegram: TelegramClient | None, *,
                     docs_dir: Path | None = None) -> list[CycleResult]:
-    results = await asyncio.gather(*(run_source_once(fetcher, session, s) for s in sources))
+    raw = await asyncio.gather(*(run_source_once(fetcher, session, s) for s in sources), return_exceptions=True)
+    results: list[CycleResult] = []
+    for s, r in zip(sources, raw, strict=True):
+        if isinstance(r, Exception):  # one broken source must not stop the others (or crash-loop the worker)
+            log.error("source %s failed: %r", s.id, r)
+            results.append(CycleResult(s.id, "error", [], error=f"{type(r).__name__}: {r}"[:300]))
+        elif isinstance(r, BaseException):
+            raise r  # cancellation / interrupt
+        else:
+            results.append(r)
     by_id = {s.id: s for s in sources}
     for r in results:
         enrichments = {}
