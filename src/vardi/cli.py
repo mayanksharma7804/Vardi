@@ -218,6 +218,18 @@ def cmd_migrate(args) -> int:
     return 0
 
 
+def cmd_export(args) -> int:
+    from datetime import date
+
+    from vardi.catalog.entries import read_catalogue
+    from vardi.catalog.export import write_export
+
+    paths = write_export(read_catalogue(Path(args.catalogue) if args.catalogue else None),
+                         Path(args.out), date.today())
+    _print("wrote " + ", ".join(str(p) for p in paths))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -262,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
     mp = sub.add_parser("migrate", help="upgrade the database schema (run after every update)")
     mp.add_argument("--db")
     mp.set_defaults(func=cmd_migrate)
+    ep = sub.add_parser("export", help="write entries.json and cycles.json for the explorer")
+    ep.add_argument("--out", default="explorer/data")
+    ep.add_argument("--catalogue", help="default: config/entries.yaml")
+    ep.set_defaults(func=cmd_export)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)

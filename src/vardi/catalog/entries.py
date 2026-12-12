@@ -103,17 +103,20 @@ class CatalogueFile(BaseModel):
         return self
 
 
-def load_catalogue(path: Path | None = None, *, hosts: frozenset[str] | None = None,
-                   today: date | None = None) -> tuple[list[EntryRule], list[Cycle]]:
-    """Rules and cycles (known + projected) from the cited catalogue; empty if the file is absent."""
+def read_catalogue(path: Path | None = None, *, hosts: frozenset[str] | None = None) -> CatalogueFile:
+    """The validated catalogue file (empty if it does not exist)."""
     path = path or CONFIG_DIR / "entries.yaml"
     if not path.exists():
-        return [], []
+        return CatalogueFile()
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     hosts = hosts if hosts is not None else official_hosts(load_sources())
-    cat = CatalogueFile.model_validate(data, context={"official_hosts": hosts})
+    return CatalogueFile.model_validate(data, context={"official_hosts": hosts})
+
+
+def build(cat: CatalogueFile, today: date) -> tuple[list[EntryRule], list[Cycle]]:
+    """Rules and cycles (known + projected up to PROJECT_YEARS ahead)."""
     flying = {e.id: e.flying for e in cat.entries}
-    until = (today or date.today()) + timedelta(days=365 * PROJECT_YEARS)
+    until = today + timedelta(days=365 * PROJECT_YEARS)
     cycles: list[Cycle] = []
     for e in cat.entries:
         known = [Cycle(c.entry, c.label, c.dob_min, c.dob_max, c.course_start, apply_end=c.apply_end,
@@ -121,3 +124,9 @@ def load_catalogue(path: Path | None = None, *, hosts: frozenset[str] | None = N
                  for c in cat.cycles if c.entry == e.id]
         cycles += project_cycles(known, until)
     return [e.rule() for e in cat.entries], cycles
+
+
+def load_catalogue(path: Path | None = None, *, hosts: frozenset[str] | None = None,
+                   today: date | None = None) -> tuple[list[EntryRule], list[Cycle]]:
+    """Rules and cycles (known + projected) from the cited catalogue; empty if the file is absent."""
+    return build(read_catalogue(path, hosts=hosts), today or date.today())
