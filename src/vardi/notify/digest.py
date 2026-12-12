@@ -6,7 +6,6 @@ Nothing new and no deadlines → no message (no "nothing happened" spam).
 
 from __future__ import annotations
 
-import json
 from collections.abc import Collection
 from datetime import UTC, date, datetime, time, timedelta
 from html import escape
@@ -14,7 +13,8 @@ from html import escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from vardi.db.models import Fact, Item, utcnow
+from vardi.db.models import Item, utcnow
+from vardi.exams.upcoming import upcoming
 from vardi.notify.format import _TYPE_LABEL as TYPE_LABEL
 from vardi.notify.outbox import enqueue
 from vardi.notify.reminders import IST
@@ -37,13 +37,8 @@ def _short(title: str) -> str:
 
 
 def upcoming_deadlines(session: Session, day: date, days: int = DEADLINE_DAYS) -> list[tuple[date, str]]:
-    rows = session.scalars(select(Fact).where(Fact.field == "apply_end", Fact.superseded_by.is_(None)))
-    out = []
-    for f in rows:
-        on = date.fromisoformat(json.loads(f.value))
-        if day <= on <= day + timedelta(days=days):
-            out.append((on, f.exam_key))
-    return sorted(out)
+    until = day + timedelta(days=days)
+    return [(d.on, d.exam_key) for d in upcoming(session, day) if d.what == "last date" and d.on <= until]
 
 
 def build_sitrep(session: Session, day: date, *, exclude_sources: Collection[str] = ()) -> str | None:
