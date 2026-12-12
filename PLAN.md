@@ -516,7 +516,7 @@ live early matters because latency and accuracy data only start once the watcher
 
 **Phase 7: run and measure (about 3 weeks, 1–2 hours a day)**
 - Onboard users through SSB groups, college groups and coaching contacts. Lead with value and do not spam. The explorer link is the easiest thing to share.
-- Each week: label every alert (real, duplicate or cosmetic), compare latency with competitors, fix broken parsers.
+- Each week: label every alert (real, duplicate or cosmetic) with `vardi alerts list` / `vardi alerts label`, compare latency with competitors (`vardi competitor`, `vardi latency`), fix broken parsers.
 - At the end, put the final numbers in the README and write a short write-up.
 - Optionally start the non-defence catalogue.
 

@@ -10,6 +10,7 @@
     vardi doctor                          read-only check of config, settings, database, OCR
     vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
     vardi usage [--days 7]                users, retention, command counts (anonymous)
+    vardi alerts list|label|report        hand-label sent alerts; change-detection precision
     vardi latency                         alert latency, lead/lag vs other channels
     vardi competitor <@ch> <item> "<time>"  log another channel's post time (IST)
 """
@@ -278,6 +279,34 @@ def cmd_usage(args) -> int:
     return 0
 
 
+def cmd_alerts(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.eval.alerts import (
+        render_precision,
+        render_unlabelled,
+        sent_alerts,
+        set_label,
+        since_days,
+    )
+
+    session = init_db(make_engine(args.db))()
+    if args.action == "label":
+        if args.item_id is None or args.label is None:
+            _print("usage: vardi alerts label <item id> real|duplicate|cosmetic [--note ...]")
+            return 2
+        try:
+            set_label(session, args.item_id, args.label, args.note)
+        except ValueError as e:
+            _print(str(e))
+            return 2
+        session.commit()
+        _print(f"item {args.item_id}: {args.label}")
+        return 0
+    alerts = sent_alerts(session, since=since_days(args.days))
+    _print(render_unlabelled(alerts) if args.action == "list" else render_precision(alerts, args.days))
+    return 0
+
+
 def cmd_latency(args) -> int:
     from vardi.db.models import init_db, make_engine
     from vardi.eval.latency import render_latency
@@ -393,6 +422,14 @@ def main(argv: list[str] | None = None) -> int:
     up.add_argument("--days", type=int, default=7)
     up.add_argument("--db")
     up.set_defaults(func=cmd_usage)
+    alp = sub.add_parser("alerts", help="label sent alerts by hand; change-detection precision")
+    alp.add_argument("action", choices=["list", "label", "report"])
+    alp.add_argument("item_id", nargs="?", type=int)
+    alp.add_argument("label", nargs="?", choices=["real", "duplicate", "cosmetic"])
+    alp.add_argument("--note")
+    alp.add_argument("--days", type=int, default=7, help="list/report window; 0 = all time")
+    alp.add_argument("--db")
+    alp.set_defaults(func=cmd_alerts)
     lp = sub.add_parser("latency", help="alert latency and lead/lag against other channels")
     lp.add_argument("--db")
     lp.set_defaults(func=cmd_latency)

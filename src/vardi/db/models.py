@@ -285,3 +285,14 @@ class UsageCount(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
     count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AlertLabel(Base):
+    """A hand label for a channel alert, for change-detection precision (plan §10)."""
+
+    __tablename__ = "alert_labels"
+
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), primary_key=True)
+    label: Mapped[str] = mapped_column(String(16))  # real | duplicate | cosmetic
+    note: Mapped[str | None] = mapped_column(Text)
+    labelled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
