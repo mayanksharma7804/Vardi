@@ -494,7 +494,7 @@ live early matters because latency and accuracy data only start once the watcher
 5. Alembic migrations, before the first deploy
 6. Fake-site integration test on port 8011 (PLAN §14.2)
 
-**Phase 3: explorer**
+**Phase 3: explorer** ✅ code done (publishing waits for Pages to be enabled)
 - GitHub Pages site (vanilla JS) reading `entries.json` and `cycles.json`; eligibility buckets and the attempts timeline, computed in the browser
 
 **Phase 4: go live (you, with help)**

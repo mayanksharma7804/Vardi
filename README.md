@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (241 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (261 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -44,12 +44,19 @@ Work in progress. Built and tested (241 tests), not yet deployed. No real eligib
 - Eligibility finder: apply now / within a year / later, reasons for ineligibility, lesser-known entries
 
 **Bot** (Telegram long polling, private chats only)
-- `/subscribe` `/unsubscribe` `/subs` `/exams` `/status` `/myroll` `/find` `/check` `/doc` `/profile` `/eligible` `/attempts` `/mydata` `/deleteme`
+- `/subscribe` `/unsubscribe` `/subs` `/exams` `/status` `/cutoff` `/myroll` `/find` `/check` `/doc` `/calendar` `/resetcalendar` `/profile` `/eligible` `/attempts` `/mydata` `/deleteme`
 - `/check` never opens links: exact-host allowlist, gov.in/nic.in, look-alike and homoglyph domains, shorteners, scam red flags
+- `/doc` sends stored PDFs by cached Telegram `file_id` (uploaded once)
 
-**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | worker | bot`
+**HTTP API** (FastAPI on 127.0.0.1:8010 behind Caddy): public and per-user private calendar feeds
 
-**Not built yet:** HTTP API for the calendar feed, funnel and cut-off stats, the GitHub Pages explorer, Alembic migrations, evaluation sets.
+**Explorer** (`explorer/`, static, for GitHub Pages): eligibility and attempts computed in the browser from exported JSON; a parity test keeps its JavaScript identical to the Python engine
+
+**Operations:** Alembic migrations (`vardi migrate`), daily admin summary, funnel and cut-off stats, systemd units, Caddyfile, fake-site integration test over real HTTP
+
+**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | worker | bot | api`
+
+**Not built yet:** evaluation sets and `vardi eval`, competitor latency logging.
 
 ## Development
 
