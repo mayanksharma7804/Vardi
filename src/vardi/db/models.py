@@ -247,6 +247,7 @@ class ResultList(Base):
     parsed_total: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16))  # ok | partial | unreadable
     problems: Mapped[str | None] = mapped_column(Text)
+    course: Mapped[str | None] = mapped_column(String(64))  # e.g. "course starting Jun 2026"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

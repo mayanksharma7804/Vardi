@@ -88,3 +88,19 @@ def test_unreadable_list_says_so():
     notify_watchers(s, it, rl, res)
     text = s.scalars(select(Outbox)).one().text
     assert text.startswith("📄 The merit list / final result (afcat-2027-1) is out, but Vardi could not read it")
+
+
+def test_course_label_in_find_and_dm():
+    from vardi.lists.course import find_course
+
+    s = _session()
+    it = _item(s)
+    res = extract_rows([LIST])
+    rl = save_list(s, it, res, course=find_course(LIST))
+    assert rl.course == "course starting Jan 2028"
+    [hit] = find_everywhere(s, "2701234")
+    assert hit.render("2701234").startswith("✅ Roll no 2701234 is in ") and ", course starting Jan 2028:" in hit.render("2701234")
+    watch_roll(s, 8, "afcat-2027-1", "2701299")
+    notify_watchers(s, it, rl, res)
+    dm = s.scalars(select(Outbox.text).where(Outbox.chat_id == "8")).one()
+    assert "course starting Jan 2028" in dm

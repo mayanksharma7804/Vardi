@@ -38,7 +38,7 @@ def list_name(kind: str, exam_key: str | None) -> str:
     return f"{label} ({exam_key})" if exam_key else label
 
 
-def save_list(session: Session, item: Item, res: ListResult) -> ResultList:
+def save_list(session: Session, item: Item, res: ListResult, *, course: str | None = None) -> ResultList:
     """Store a parsed list once per item (re-runs return the existing row)."""
     existing = session.scalars(select(ResultList).where(ResultList.item_id == item.id)).one_or_none()
     if existing is not None:
@@ -47,7 +47,7 @@ def save_list(session: Session, item: Item, res: ListResult) -> ResultList:
     rl = ResultList(item_id=item.id, exam_key=item.exam_key, kind=item.type,
                     document_sha256=item.document_sha256, stated_total=res.stated_total,
                     parsed_total=len(res.rows), status=status,
-                    problems="; ".join(res.problems) or None)
+                    problems="; ".join(res.problems) or None, course=course)
     session.add(rl)
     session.flush()
     session.add_all(ListRow(list_id=rl.id, serial=r.serial, roll=r.roll.upper(), name=r.name,
@@ -65,9 +65,11 @@ class Hit:
     serial: int | None
     url: str | None
     partial: bool
+    course: str | None = None
 
     def render(self, roll: str) -> str:
-        msg = f"✅ Roll no {roll} is in {list_name(self.kind, self.exam_key)}: {self.name}, page {self.page}"
+        where = list_name(self.kind, self.exam_key) + (f", {self.course}" if self.course else "")
+        msg = f"✅ Roll no {roll} is in {where}: {self.name}, page {self.page}"
         if self.serial is not None:
             msg += f", S.No {self.serial}"
         if self.partial:
@@ -85,7 +87,7 @@ def find_everywhere(session: Session, roll: str) -> list[Hit]:
          .join(Item, ResultList.item_id == Item.id)
          .where(ListRow.roll == roll)
          .order_by(ResultList.id.desc()))
-    return [Hit(rl.exam_key, rl.kind, row.name, row.page, row.serial, item.url, rl.status != "ok")
+    return [Hit(rl.exam_key, rl.kind, row.name, row.page, row.serial, item.url, rl.status != "ok", rl.course)
             for row, rl, item in session.execute(q)]
 
 
@@ -100,7 +102,7 @@ def notify_watchers(session: Session, item: Item, rl: ResultList, res: ListResul
     """DM every user watching a roll number for this exam cycle (/myroll)."""
     if not item.exam_key:
         return 0
-    name = list_name(item.type, item.exam_key)
+    name = list_name(item.type, item.exam_key) + (f", {rl.course}" if rl.course else "")
     queued = 0
     for uid, roll in rolls_for_exam(session, item.exam_key):
         if rl.status == "unreadable":

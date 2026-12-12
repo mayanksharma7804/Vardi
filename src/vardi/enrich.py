@@ -22,6 +22,7 @@ from vardi.exams.facts import Change, record_facts
 from vardi.exams.linker import link
 from vardi.extract.fields import ExtractionResult, extract_fields
 from vardi.fetch.client import FetchError, PoliteFetcher
+from vardi.lists.course import find_course
 from vardi.lists.rows import ListResult, extract_rows
 from vardi.lists.store import LIST_KINDS, save_list
 
@@ -72,6 +73,8 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
                                   item_id=item.id)
     if item.type in LIST_KINDS:
         en.list_result = extract_rows(text.texts())
-        en.list_doc = save_list(session, item, en.list_result)
+        pages = text.texts()
+        course = find_course(item.title_raw) or (find_course(pages[0]) if pages else None)
+        en.list_doc = save_list(session, item, en.list_result, course=course)
     session.flush()
     return en
