@@ -8,8 +8,8 @@ import httpx
 import pytest
 import respx
 
-from vardi.bot.commands import BotContext, RateLimiter, handle, parse_profile
-from vardi.bot.poller import poll_forever, reply_for
+from vardi.bot.commands import MENU, BotContext, RateLimiter, handle, parse_profile
+from vardi.bot.poller import poll_forever, register_menu, reply_for
 from vardi.catalog.attempts import CpssStatus, Cycle, EntryRule
 from vardi.check.domain import official_hosts
 from vardi.config import load_sources
@@ -165,3 +165,32 @@ def test_privacy_and_help():
     assert "/privacy" in handle(s, UID, "/help", ctx)
     text = handle(s, UID, "/privacy", ctx)
     assert "Not stored: your name" in text and "/deleteme" in text
+
+
+def test_menu_matches_commands_and_registers():
+    from vardi.users.usage import COMMANDS
+
+    names = [c for c, _ in MENU]
+    assert set(names) <= COMMANDS and len(names) == len(set(names))
+    assert all(3 <= len(d) <= 256 and c.islower() for c, d in MENU)  # Telegram's limits
+    for c in names:
+        assert "Unknown command" not in handle(_s(), UID, f"/{c}", _ctx())
+
+    base = "https://api.telegram.org/botTEST:TOKEN"
+
+    async def go():
+        client = TelegramClient("TEST:TOKEN")
+        try:
+            return await register_menu(client)
+        finally:
+            await client.aclose()
+
+    with respx.mock:
+        route = respx.post(f"{base}/setMyCommands").mock(side_effect=[
+            httpx.Response(200, json={"ok": True, "result": True}),
+            httpx.Response(200, json={"ok": False, "error_code": 400, "description": "Bad Request"}),
+        ])
+        assert asyncio.run(go()) is True
+        assert json.loads(route.calls[0].request.content)["commands"][0] == {
+            "command": "eligible", "description": "Entries you can apply for"}
+        assert asyncio.run(go()) is False  # logged, not raised

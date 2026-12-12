@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from vardi.bot.commands import BotContext, DocReply, handle
+from vardi.bot.commands import MENU, BotContext, DocReply, handle
 from vardi.db.models import Document
 from vardi.docs.store import sha256_bytes
 from vardi.notify.telegram import TelegramClient, TelegramError
@@ -71,6 +71,16 @@ async def send_doc(make_session: sessionmaker, client: TelegramClient, chat_id: 
                 doc.tg_file_id = new_id
                 s.commit()
     return "uploaded"
+
+
+async def register_menu(client: TelegramClient) -> bool:
+    """Best effort: a failure here must not stop the bot from answering."""
+    try:
+        await client.set_my_commands(MENU)
+    except TelegramError as exc:
+        log.warning("setMyCommands failed: %s", exc)
+        return False
+    return True
 
 
 async def poll_forever(make_session: sessionmaker, client: TelegramClient, ctx: BotContext, *,

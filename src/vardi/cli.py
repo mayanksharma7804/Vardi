@@ -170,7 +170,7 @@ def cmd_bot(args) -> int:
     import logging
 
     from vardi.bot.commands import BotContext
-    from vardi.bot.poller import poll_forever
+    from vardi.bot.poller import poll_forever, register_menu
     from vardi.catalog.entries import load_catalogue
     from vardi.check.domain import official_hosts
     from vardi.db.models import init_db, make_engine
@@ -191,6 +191,7 @@ def cmd_bot(args) -> int:
     async def go():
         client = TelegramClient(settings.bot_token)
         try:
+            await register_menu(client)
             await poll_forever(make_session, client, ctx)
         finally:
             await client.aclose()

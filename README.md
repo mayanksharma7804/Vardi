@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (317 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (318 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -47,6 +47,7 @@ Work in progress. Built and tested (317 tests), not yet deployed. No real eligib
 - `/subscribe` `/unsubscribe` `/subs` `/exams` `/status` `/cutoff` `/myroll` `/find` `/check` `/doc` `/calendar` `/resetcalendar` `/profile` `/eligible` `/attempts` `/mydata` `/deleteme` `/privacy`
 - `/check` never opens links: exact-host allowlist, gov.in/nic.in, look-alike and homoglyph domains, shorteners, scam red flags
 - `/doc` sends stored PDFs by cached Telegram `file_id` (uploaded once)
+- Command menu registered with Telegram at start (`setMyCommands`)
 
 **HTTP API** (FastAPI on 127.0.0.1:8010 behind Caddy): public and per-user private calendar feeds
 

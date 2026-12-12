@@ -48,6 +48,11 @@ class TelegramClient:
         return await self._call("sendDocument", base,
                                 files={"document": (filename, data, "application/pdf")}, timeout=120)
 
+    async def set_my_commands(self, commands: list[tuple[str, str]]) -> bool:
+        """The command menu users see in Telegram: (command without "/", description)."""
+        return await self._call("setMyCommands", {
+            "commands": [{"command": c, "description": d} for c, d in commands]})
+
     async def _call(self, method: str, payload: dict, *, files: dict | None = None,
                     timeout: float | None = None) -> dict | list:
         # multipart (form fields + file) for uploads, JSON otherwise

@@ -76,6 +76,27 @@ Result lists are official public documents. Vardi drops the date-of-birth column
 
 /mydata shows everything about you; /deleteme deletes it."""
 
+# The menu Telegram shows next to the message box (setMyCommands), most useful first.
+MENU: list[tuple[str, str]] = [
+    ("eligible", "Entries you can apply for"),
+    ("attempts", "Attempts left, flying counted separately"),
+    ("profile", "Set DOB, gender and qualifications"),
+    ("exams", "Exam ids you can follow"),
+    ("subscribe", "Follow an exam: /subscribe afcat"),
+    ("subs", "Exams you follow"),
+    ("status", "Timeline of a cycle: /status afcat-2027-1"),
+    ("find", "Search result lists by roll number"),
+    ("myroll", "DM me when my roll number appears"),
+    ("check", "Is this link or message official?"),
+    ("doc", "Official PDF from an alert: /doc 412"),
+    ("cutoff", "Marks of the last recommended candidate"),
+    ("calendar", "Private calendar link with deadlines"),
+    ("mydata", "Everything Vardi stores about you"),
+    ("deleteme", "Delete all of it"),
+    ("privacy", "What is stored and why"),
+    ("help", "All commands"),
+]
+
 PROFILE_HELP = """Usage: /profile <DD-MM-YYYY> <male|female> [married] [qualifications…] [cpss-cleared|cpss-failed] [expect:<qualification>:<MM-YYYY>]
 Example: /profile 01-05-2004 male 12th_pcm expect:graduate:06-2027
 Qualification ids: 10th, 12th, 12th_pcm, graduate, btech, llb, ncc_c, cpl, jee_main"""
