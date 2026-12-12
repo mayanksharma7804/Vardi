@@ -1,6 +1,6 @@
 # Entry catalogue format (copy to config/entries.yaml once real rules are verified).
 #
-# Rules for filling it (PLAN.md D13–14):
+# Rules for filling it (PLAN.md §9, Phase 5):
 #   - Take every value from the latest OFFICIAL notification PDF, never from a coaching
 #     or news site.
 #   - Every entry and every cycle needs a citation: an https URL on a tracked official

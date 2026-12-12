@@ -45,14 +45,14 @@ families:
     aliases: ["10\\+2 B\\.?\\s*Tech", "B\\.?\\s*Tech Cadet Entry"]
     cycle: month
     # Unverified: from the project owner's experience. Confirm against the
-    # joinindiannavy.gov.in archive before relying on it (PLAN.md D13).
+    # joinindiannavy.gov.in archive before relying on it (PLAN.md §9, Phase 5).
     not_public: [final_result, final_selection]
     not_public_note: "No public merit list; joining letters go directly to candidates by email."
   - id: navy-ssc
     aliases: ["SSC \\(various entries\\)", "SSC Executive", "SSC IT", "Short Service Commission.*Navy"]
     cycle: month
     # Unverified: from the project owner's experience. Confirm against the
-    # joinindiannavy.gov.in archive before relying on it (PLAN.md D13).
+    # joinindiannavy.gov.in archive before relying on it (PLAN.md §9, Phase 5).
     not_public: [final_result, final_selection]
     not_public_note: "No public merit list; joining letters go directly to candidates by email."
   - id: navy-agniveer

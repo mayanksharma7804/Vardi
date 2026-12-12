@@ -30,7 +30,7 @@ Defence aspirants (AFCAT, CDS, NDA, SSB and others) face these problems:
 ## 1. Name and positioning
 - **Vardi** (वर्दी, "uniform") is the dream of every defence aspirant. The name alone does not say what the product does, so always pair it with a descriptor: *"Vardi — official defence recruitment alerts"*.
 - **Telegram channel:** "Vardi Alerts — Defence Bharti (Unofficial)". The daily 9 PM digest is called **"SitRep"**.
-- **Day 0:** check that the Telegram bot handle (e.g. `@VardiAlertsBot`) and the GitHub repo name are available.
+- **Phase 4 (go live):** check that the Telegram bot handle (e.g. `@VardiAlertsBot`) and the GitHub repo name are available.
 - **Avoid:**
   - "Sarkari", "Govt" or "Bharat" in the name.
   - Government logos or the State Emblem, whose misuse is restricted by the State Emblem of India Act, 2005.
@@ -92,7 +92,7 @@ Defence aspirants (AFCAT, CDS, NDA, SSB and others) face these problems:
 - JavaScript- or CAPTCHA-heavy sites, using Playwright on the VM only.
 - OCR of screenshots in `/check`.
 
-**Sources.** Verify every URL in a browser on Day 0. Some sites have changed domains.
+**Sources.** Verify every URL in a browser in Phase 4. Some sites have changed domains.
 
 | Source | What it gives | Domain (to verify) |
 |---|---|---|
@@ -470,57 +470,50 @@ Vardi/
   deploy/    vardi-worker.service vardi-bot.service vardi-api.service Caddyfile backup.sh
 ```
 
-## 9. Timeline (full-time, about 4 weeks to build)
+## 9. Build phases
 
-**Day 0**
-- Create the bot with BotFather, the public channel and a private admin/test channel.
-- Create the GitHub repo and check handle availability.
-- Open the Oracle account in an India region.
-- Verify all 15 source URLs in a browser.
+Work is split into phases, not days. A phase is done when its checklist is done, not
+when a date passes. Phases marked **(you)** need the project owner (accounts, browser
+checks, reading official PDFs); the rest is code. Phase 4 can start any time: going
+live early matters because latency and accuracy data only start once the watcher runs.
 
-**Week 1: the watcher goes live**
+**Phase 1: core build** ✅ done
+- Watcher: config, polite fetcher, parsers, differ with baseline mode, classifier, SQLite
+- Alerts: outbox, Telegram sender, channel alerts with evidence, subscriber DMs
+- PDFs and facts: document store, text extraction, date parser, field extraction with abstention, linker, versioned facts, corrigendum diffs, lifecycle timeline
+- Lists: row extraction with validators (DOB dropped), `/find`, `/myroll` DMs
+- Catalogue engine: attempts calculator, eligibility finder, cited catalogue loader
+- Reminders (T-7/T-3/T-1), SitRep, ICS builder, `/check`
+- Telegram bot (long polling, private chats only), CLI, systemd units, CI
 
-| Day | Work |
-|---|---|
-| D1 | Repo skeleton, config loader with pydantic validation, DB schema and Alembic |
-| D2 | Polite fetcher and the `vardi snapshot` command for saving fixtures |
-| D3 | CSS-config and generic parsers, golden tests for all 15 sources |
-| D4 | Normalizer, differ, baseline mode, classifier v1 (12 types); start labelling titles |
-| D5 | Outbox, channel poster, message format, admin health, healthchecks |
-| D6 | Deploy to the VM, run the baseline, **public channel live**. Start latency and competitor logging, because the data clock starts here |
+**Phase 2: finish the backend**
+1. HTTP API (FastAPI, port 8010): private calendar feed per user (`/calendar`, `/resetcalendar`), JSON export of entries and cycles for the explorer
+2. `/doc`: send a stored PDF by Telegram `file_id` (upload once, reuse)
+3. Funnel and cut-off stats from marks lists (aggregate only)
+4. Admin daily summary (per-source health, list count-check failures)
+5. Alembic migrations, before the first deploy
+6. Fake-site integration test on port 8011 (PLAN §14.2)
 
-**Week 2: PDFs, facts and the bot**
+**Phase 3: explorer**
+- GitHub Pages site (vanilla JS) reading `entries.json` and `cycles.json`; eligibility buckets and the attempts timeline, computed in the browser
 
-| Day | Work |
-|---|---|
-| D7 | Document pipeline: download, hash, text, scanned-page detection, OCR on the VM |
-| D8 | Date parser with 150+ tests |
-| D9 | Field extractors including per-branch DOB windows; evidence, sanity checks, abstention |
-| D10 | Linker (cycle and course), versioned facts, corrigendum re-alerts |
-| D11 | `file_id` cache (`/doc`) and richer alerts |
-| D12 | Bot onboarding, subscriptions, personalised routing, `/mydata`, `/deleteme` |
+**Phase 4: go live (you, with help)**
+- BotFather bot, public channel, private admin/test channel
+- Oracle VM in an India region (fallbacks in §7)
+- Verify every source URL in a browser; mark `verified: true`; save one fixture per source
+- Deploy worker and bot, run the baseline, channel live; start latency and competitor logging
 
-**Week 3: catalogue, eligibility, attempts and lists**
+**Phase 5: catalogue data (you + code review)**
+- Fill `config/entries.yaml` (~40 entries) from the latest official notifications, every rule cited
+- Confirm the Navy 10+2 B.Tech and Navy SSC `not_public` flags against the official archive
+- Projection backtest on past notifications' DOB windows
 
-| Day | Work |
-|---|---|
-| D13–14 | `entries.yaml`: ~40 entries from the latest official notifications, every rule cited. Confirm the Navy B.Tech and SSC Tech `publishes` flags |
-| D15 | Eligibility engine and `/eligible` (three buckets plus the lesser-known section) |
-| D16 | Cycles, projection and the attempts calculator (flying plus CPSS), with backtest tests |
-| D17 | List extractor: tables, column mapper, validators, DOB drop |
-| D18 | `/find`, `/myroll` personal alerts, lifecycle `/status`, funnel and cut-off stats |
+**Phase 6: evaluation and launch**
+- Hand-labelled sets with no pre-fill: 60–100 PDFs for fields, 10–15 lists for rows, 300 titles
+- `vardi eval`: metrics tables (§10); optional free LLM fallback comparison
+- README results table, architecture diagram, limitations, demo GIF, launch post
 
-**Week 4: explorer, differentiators, evaluation and launch**
-
-| Day | Work |
-|---|---|
-| D19 | GitHub Pages explorer (eligibility and attempts timeline chart) |
-| D20 | Reminders, ICS feed, SitRep digest |
-| D21 | `/check` |
-| D22–23 | Evaluation sets, all labelled by hand with no pre-fill from the extractor: 60–100 PDFs for fields, 10–15 lists for rows, 300 titles. Also the projection backtest and an optional comparison with the free LLM fallback |
-| D24 | Metrics, README (results table, architecture diagram, limitations, disclaimer), demo GIF, launch post |
-
-**Weeks 5–7: run and measure (about 1–2 hours a day)**
+**Phase 7: run and measure (about 3 weeks, 1–2 hours a day)**
 - Onboard users through SSB groups, college groups and coaching contacts. Lead with value and do not spam. The explorer link is the easiest thing to share.
 - Each week: label every alert (real, duplicate or cosmetic), compare latency with competitors, fix broken parsers.
 - At the end, put the final numbers in the README and write a short write-up.
