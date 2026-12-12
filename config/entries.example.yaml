@@ -1,0 +1,35 @@
+# Entry catalogue format (copy to config/entries.yaml once real rules are verified).
+#
+# Rules for filling it (PLAN.md D13–14):
+#   - Take every value from the latest OFFICIAL notification PDF, never from a coaching
+#     or news site.
+#   - Every entry and every cycle needs a citation: an https URL on a tracked official
+#     host (exact hostname from sources.yaml) and the page number. Loading fails otherwise.
+#   - Add the PDF's sha256 when you have it, so the rule can be checked against the
+#     stored document later.
+#   - Future cycles are projected automatically from the known ones and shown as "estimate".
+#
+# Everything below is commented out on purpose: it shows the shape, not real values.
+#
+# entries:
+#   - id: example-flying              # lowercase id, used by cycles below
+#     name: Example Flying Entry      # shown to users
+#     service: airforce               # army | navy | airforce | coastguard | capf
+#     flying: true                    # counted in the combined flying timeline
+#     genders: [male, female]
+#     unmarried_only: true
+#     qualification: graduate         # id the user puts in /profile (graduate, 12th_pcm, btech, …)
+#     final_year_allowed: true
+#     lesser_known: false             # true → shown under "Have you heard of these?"
+#     pitch: ""                       # one line for that section
+#     citation: {url: "https://<official host>/<notification>.pdf", page: 3}
+#
+# cycles:
+#   - entry: example-flying
+#     label: "Example 01/2027"
+#     dob_min: 2003-01-02             # born not earlier than
+#     dob_max: 2007-01-01             # born not later than
+#     course_start: 2028-01-01
+#     apply_start: 2026-12-01
+#     apply_end: 2026-12-30
+#     citation: {url: "https://<official host>/<notification>.pdf", page: 4}

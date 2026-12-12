@@ -124,6 +124,7 @@ def project_cycles(known: list[Cycle], until: date, *, label_fmt=None) -> list[C
             dob_max=_add_months(last.dob_max, shift),
             course_start=_add_months(last.course_start, shift),
             apply_end=_add_months(last.apply_end, shift) if last.apply_end else None,
+            apply_start=_add_months(last.apply_start, shift) if last.apply_start else None,
             projected=True,
             label=label_fmt(last, n) if label_fmt else f"{last.label} +{shift}m",
         )

@@ -166,6 +166,7 @@ def cmd_bot(args) -> int:
 
     from vardi.bot.commands import BotContext
     from vardi.bot.poller import poll_forever
+    from vardi.catalog.entries import load_catalogue
     from vardi.check.domain import official_hosts
     from vardi.db.models import init_db, make_engine
     from vardi.notify.telegram import TelegramClient
@@ -177,7 +178,10 @@ def cmd_bot(args) -> int:
         _print("error: set VARDI_BOT_TOKEN")
         return 1
     make_session = init_db(make_engine(args.db or settings.db_path))
-    ctx = BotContext(official_hosts=official_hosts(load_sources()))
+    hosts = official_hosts(load_sources())
+    rules, cycles = load_catalogue(hosts=hosts)
+    _print(f"catalogue: {len(rules)} entries, {len(cycles)} cycles (incl. projected)")
+    ctx = BotContext(official_hosts=hosts, rules=rules, cycles=cycles)
 
     async def go():
         client = TelegramClient(settings.bot_token)
