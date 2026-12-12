@@ -13,6 +13,7 @@ from vardi.db.models import Subscription, UsageCount, User, utcnow
 COMMANDS = frozenset({
     "start", "help", "exams", "subscribe", "unsubscribe", "subs", "status", "cutoff", "myroll", "find",
     "check", "profile", "eligible", "attempts", "doc", "calendar", "resetcalendar", "mydata", "deleteme",
+    "privacy",
 })
 
 

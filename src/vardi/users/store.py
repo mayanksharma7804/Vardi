@@ -33,6 +33,18 @@ def family_ids() -> list[str]:
     return [f.id for f in load_families()]
 
 
+def families_for_entries(entry_ids: list[str], families: list[str] | None = None) -> list[str]:
+    """Exam families to follow for catalogue entries: ``afcat-flying`` → ``afcat``
+    (the longest family id that is the entry id or a prefix of it), in first-seen order."""
+    families = family_ids() if families is None else families
+    out: list[str] = []
+    for e in entry_ids:
+        matches = [f for f in families if e == f or e.startswith(f + "-")]
+        if matches and (best := max(matches, key=len)) not in out:
+            out.append(best)
+    return out
+
+
 def touch_user(session: Session, user_id: int) -> User:
     user = session.get(User, user_id)
     if user is None:

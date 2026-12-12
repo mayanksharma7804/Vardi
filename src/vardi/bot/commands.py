@@ -31,6 +31,7 @@ from vardi.users.store import (
     UserInputError,
     calendar_token,
     delete_user,
+    families_for_entries,
     family_ids,
     load_profile,
     my_data,
@@ -59,7 +60,21 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 /eligible: entries you can apply for
 /attempts: attempts left, flying counted separately
 /mydata: everything Vardi stores about you
-/deleteme: delete all of it"""
+/deleteme: delete all of it
+/privacy: what is stored and why"""
+
+PRIVACY = """What Vardi stores about you
+• Your Telegram user id, when you joined and when you last used the bot
+• Exams you follow, your /profile if you set one, roll numbers you ask it to watch, your calendar token
+• Alerts and reminders sent to you (a delivery log)
+Not stored: your name, username, phone number, or what you send to /check and /find.
+
+Your data is used only to answer you and send your alerts. It is not sold or shared, and no analytics or AI service sees it.
+Counts of how often each command is used are kept per day, with no user id.
+
+Result lists are official public documents. Vardi drops the date-of-birth column, and lists can only be searched by roll number, with a rate limit.
+
+/mydata shows everything about you; /deleteme deletes it."""
 
 PROFILE_HELP = """Usage: /profile <DD-MM-YYYY> <male|female> [married] [qualifications…] [cpss-cleared|cpss-failed] [expect:<qualification>:<MM-YYYY>]
 Example: /profile 01-05-2004 male 12th_pcm expect:graduate:06-2027
@@ -253,7 +268,13 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
         if p is None:
             return "Set your profile first.\n" + PROFILE_HELP
         if cmd == "eligible":
-            return render_eligibility(find_eligible(ctx.rules, ctx.cycles, p, ctx.today()))
+            res = find_eligible(ctx.rules, ctx.cycles, p, ctx.today())
+            text = render_eligibility(res)
+            entries = [e.rule.entry for e in (*res.apply_now, *res.upcoming, *res.future)]
+            follow = [f for f in families_for_entries(entries) if f not in set(subscriptions(session, uid))]
+            if follow:
+                text += "\n\n👉 Get alerts for these: /subscribe " + " ".join(follow[:10])
+            return text
         return render_attempts(attempts_report(ctx.rules, ctx.cycles, p, ctx.today()))
     if cmd == "doc":
         if len(args) != 1:
@@ -273,6 +294,8 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
                 "Google Calendar: Other calendars → From URL. It shows deadlines of exams you follow.\n"
                 "Calendar apps refresh subscribed links slowly (often hours); Telegram reminders are faster.\n"
                 "Anyone with this link can see which exams you follow. /resetcalendar makes a new one.")
+    if cmd == "privacy":
+        return PRIVACY
     if cmd == "mydata":
         return my_data(session, uid).render()
     if cmd == "deleteme":

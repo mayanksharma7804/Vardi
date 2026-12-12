@@ -15,7 +15,7 @@ from vardi.check.domain import official_hosts
 from vardi.config import load_sources
 from vardi.db.models import init_db, make_engine
 from vardi.notify.telegram import TelegramClient
-from vardi.users.store import UserInputError, load_profile, subscriptions
+from vardi.users.store import UserInputError, families_for_entries, load_profile, subscriptions
 
 UID = 7001
 HOSTS = official_hosts(load_sources())
@@ -70,6 +70,9 @@ def test_eligible_and_attempts():
     elig = handle(s, UID, "/eligible", ctx)
     assert "🟢 Apply now\n• AFCAT Flying: AFCAT 01/2027, last date 30 Dec 2026" in elig
     assert "• Navy 10+2 B.Tech:" in elig.split("❌ Not eligible")[1]
+    assert elig.endswith("👉 Get alerts for these: /subscribe afcat")
+    handle(s, UID, "/subscribe afcat", ctx)
+    assert "👉" not in handle(s, UID, "/eligible", ctx)  # already followed
     att = handle(s, UID, "/attempts", ctx)
     assert "• AFCAT Flying: 1 — last: AFCAT 01/2027 (course Jan 2028)" in att
     assert "✈️ Flying, all entries combined: 1" in att
@@ -148,3 +151,17 @@ def test_poll_loop_replies_and_advances_offset():
     assert json.loads(updates.calls[1].request.content)["offset"] == 12
     with make() as s:
         assert subscriptions(s, UID) == ["afcat"]
+
+
+def test_families_for_entries():
+    fams = ["afcat", "navy-ssc", "navy", "cds"]
+    assert families_for_entries(["afcat-flying", "afcat-ground", "navy-ssc-pilot", "navy-x", "tes"], fams) == [
+        "afcat", "navy-ssc", "navy"]
+    assert families_for_entries(["cds"], fams) == ["cds"]
+
+
+def test_privacy_and_help():
+    s, ctx = _s(), _ctx()
+    assert "/privacy" in handle(s, UID, "/help", ctx)
+    text = handle(s, UID, "/privacy", ctx)
+    assert "Not stored: your name" in text and "/deleteme" in text
