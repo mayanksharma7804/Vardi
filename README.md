@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (349 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (351 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -61,11 +61,12 @@ Work in progress. Built and tested (349 tests), not yet deployed. No real eligib
 - Fields: precision@shown, coverage and wrong values shown, vs a naive "keyword + first date" baseline, on a dev/test split
 - Lists: row precision/recall on roll numbers, exact name match, count-check pass rate
 - Projection backtest: each cited cycle predicted from the ones before it (exact match, mean error in days)
+- Recall sample: defence notices listed in Employment News that Vardi also caught on official sites, and how many days earlier (`vardi recall`)
 - Change-detection precision: label each sent alert real / duplicate / cosmetic by hand (`vardi alerts list|label|report`)
 - Usage without tracking people: anonymous daily command counters, risky `/check` count, users back 7+ days after joining (`vardi usage`)
 - Latency: PDF upload (HTTP Last-Modified) → first seen, first seen → posted (p50/p95), and lead/lag against other channels logged by hand (`vardi competitor`)
 
-**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | doctor | backup | eval | alerts | usage | latency | competitor | worker | bot | api`
+**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | doctor | backup | eval | alerts | recall | usage | latency | competitor | worker | bot | api`
 
 **Not built yet:** the labelled sets themselves (they must be typed by hand from official PDFs), the optional LLM fallback.
 

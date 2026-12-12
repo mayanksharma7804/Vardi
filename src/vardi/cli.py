@@ -11,6 +11,7 @@
     vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
     vardi usage [--days 7]                users, retention, command counts (anonymous)
     vardi alerts list|label|report        hand-label sent alerts; change-detection precision
+    vardi recall [--days 90]              recall vs Employment News (a sample of what to catch)
     vardi latency                         alert latency, lead/lag vs other channels
     vardi competitor <@ch> <item> "<time>"  log another channel's post time (IST)
 """
@@ -307,6 +308,15 @@ def cmd_alerts(args) -> int:
     return 0
 
 
+def cmd_recall(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.eval.recall import recall_rows, render_recall, since_days
+
+    session = init_db(make_engine(args.db))()
+    _print(render_recall(recall_rows(session, since=since_days(args.days)), args.days))
+    return 0
+
+
 def cmd_latency(args) -> int:
     from vardi.db.models import init_db, make_engine
     from vardi.eval.latency import render_latency
@@ -430,6 +440,10 @@ def main(argv: list[str] | None = None) -> int:
     alp.add_argument("--days", type=int, default=7, help="list/report window; 0 = all time")
     alp.add_argument("--db")
     alp.set_defaults(func=cmd_alerts)
+    rcp = sub.add_parser("recall", help="share of Employment News defence notices Vardi also caught")
+    rcp.add_argument("--days", type=int, default=90, help="0 = all time")
+    rcp.add_argument("--db")
+    rcp.set_defaults(func=cmd_recall)
     lp = sub.add_parser("latency", help="alert latency and lead/lag against other channels")
     lp.add_argument("--db")
     lp.set_defaults(func=cmd_latency)
