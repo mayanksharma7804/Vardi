@@ -1,0 +1,13 @@
+{
+  "pdf": "afcat-01-2027.pdf",
+  "sha256": "paste the SHA-256 of the PDF here (optional if \"pdf\" is given)",
+  "source_url": "https://afcat.cdac.in/... (the official link you downloaded it from)",
+  "split": "test",
+  "fields": {
+    "apply_start": "2026-12-01",
+    "apply_end": "2026-12-30",
+    "exam_date": null,
+    "dob_window": ["2004-01-02", "2008-01-01"],
+    "fee": 550
+  }
+}

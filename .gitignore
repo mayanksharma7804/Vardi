@@ -10,3 +10,6 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+
+# Official PDFs used for evaluation stay local; labels carry sha256 + source_url.
+eval/labels/**/*.pdf

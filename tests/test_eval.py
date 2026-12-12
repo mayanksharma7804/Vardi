@@ -7,10 +7,12 @@ import pytest
 from pdfgen import make_pdf
 
 from vardi.catalog.attempts import Cycle
+from vardi.cli import main
 from vardi.eval.fields import LabelledDoc, baseline_extract, evaluate_fields, load_field_labels
 from vardi.eval.lists import GoldRow, LabelledList, evaluate_lists, load_list_labels
 from vardi.eval.metrics import accuracy, macro_f1, md_table, pct, per_class
 from vardi.eval.projection import backtest, evaluate_projection
+from vardi.eval.run import run_eval
 from vardi.eval.titles import baseline, evaluate_titles, load_titles
 
 
@@ -252,3 +254,40 @@ def test_projection_report():
     assert "| apply_end | 2 | 50.0% | 2.5 |" in md and "| dob_min | 2 | 100.0% | 0.0 |" in md
     assert "afcat-flying → AFCAT 02/2026: apply_end -5d" in md
     assert "Not enough cited cycles" in evaluate_projection(HISTORY[:2]).markdown()
+
+
+# --- run / CLI --------------------------------------------------------------
+
+
+def test_run_eval_with_no_labels(tmp_path):
+    md = run_eval(labels=tmp_path, catalogue=tmp_path / "none.yaml", today=date(2027, 1, 1))
+    assert md.startswith("# Vardi evaluation (01 Jan 2027)")
+    assert md.count("No labels yet") == 3 and "Not enough cited cycles" in md
+    assert "Labels: " + tmp_path.name in md  # no absolute local path in the report
+
+
+def test_run_eval_all_parts(tmp_path):
+    (tmp_path / "titles.csv").write_text("title,type\nAFCAT 01/2027 Notification,notification\n", encoding="utf-8")
+    (tmp_path / "fields").mkdir()
+    (tmp_path / "fields" / "n.pdf").write_bytes(make_pdf([NOTICE[0].split("\n"), NOTICE[1].split("\n")]))
+    _label(tmp_path / "fields", "test-doc", {"pdf": "n.pdf", "fields": {"fee": 550}})
+    _label(tmp_path / "fields", "dev-doc", {"pdf": "n.pdf", "split": "dev", "fields": {"fee": 550}})
+    (tmp_path / "lists").mkdir()
+    (tmp_path / "lists" / "m.pdf").write_bytes(make_pdf([LIST]))
+    (tmp_path / "lists" / "m.json").write_text(json.dumps({"pdf": "m.pdf"}), encoding="utf-8")
+    (tmp_path / "lists" / "m.csv").write_text("roll\n0801234\n", encoding="utf-8")
+    md = run_eval(labels=tmp_path, catalogue=tmp_path / "none.yaml")
+    assert "Title classification (1 titles)" in md
+    assert "Field extraction (1 PDFs)" in md and "field split: test" in md
+    assert "List extraction (1 lists)" in md
+    assert "Field extraction (2 PDFs)" in run_eval("fields", labels=tmp_path, split=None)
+    with pytest.raises(ValueError, match="unknown eval"):
+        run_eval("speed", labels=tmp_path)
+
+
+def test_cli_eval_writes_report(tmp_path, capsys):
+    (tmp_path / "titles.csv").write_text("title,type\nAdmit card for CDS (I) 2027,admit_card\n", encoding="utf-8")
+    out = tmp_path / "reports" / "r.md"
+    assert main(["eval", "titles", "--labels", str(tmp_path), "-o", str(out)]) == 0
+    assert "wrote" in capsys.readouterr().out
+    assert "| Vardi rules | 100.0% | 100.0% |" in out.read_text(encoding="utf-8")

@@ -230,6 +230,22 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_eval(args) -> int:
+    from vardi.eval.run import run_eval
+
+    report = run_eval(args.which, labels=Path(args.labels) if args.labels else None,
+                      split=None if args.split == "all" else args.split,
+                      catalogue=Path(args.catalogue) if args.catalogue else None)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(report, encoding="utf-8", newline="\n")
+        _print(f"wrote {out}")
+    else:
+        _print(report)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -278,6 +294,13 @@ def main(argv: list[str] | None = None) -> int:
     ep.add_argument("--out", default="explorer/data")
     ep.add_argument("--catalogue", help="default: config/entries.yaml")
     ep.set_defaults(func=cmd_export)
+    evp = sub.add_parser("eval", help="accuracy report from the hand-labelled sets in eval/labels")
+    evp.add_argument("which", nargs="?", default="all", choices=["all", "titles", "fields", "lists", "projection"])
+    evp.add_argument("--labels", help="default: eval/labels")
+    evp.add_argument("--split", default="test", choices=["test", "dev", "all"], help="field labels to use")
+    evp.add_argument("--catalogue", help="for the projection backtest; default: config/entries.yaml")
+    evp.add_argument("-o", "--out", help="write the markdown report here, e.g. eval/reports/2027-01.md")
+    evp.set_defaults(func=cmd_eval)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)

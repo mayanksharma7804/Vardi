@@ -1,0 +1,6 @@
+{
+  "pdf": "afcat-2-2025-merit.pdf",
+  "source_url": "https://afcat.cdac.in/... (the official link)",
+  "roll_pattern": "[A-Z]{0,3}\\d{5,10}",
+  "pages": [1, 2]
+}
