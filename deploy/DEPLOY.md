@@ -45,6 +45,26 @@ poll a token at a time (Telegram rejects a second `getUpdates` caller).
 
 Check health: `vardi status`, the admin Telegram chat, and healthchecks.io.
 
+## Backups
+
+A nightly timer (03:30 IST) makes an online copy of the database while the services keep
+running, checks it with `PRAGMA integrity_check`, and keeps the newest 14 in
+`/var/lib/vardi/backups`.
+
+```bash
+sudo cp deploy/vardi-backup.service deploy/vardi-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now vardi-backup.timer
+sudo systemctl start vardi-backup && journalctl -u vardi-backup -n 5   # test it once
+systemctl list-timers vardi-backup.timer
+```
+
+A copy on the same disk does not survive the loss of the VM. Copy one off the machine
+now and then, either with `scp` to your laptop or to Oracle Object Storage (free tier)
+with the OCI CLI. Check Oracle's current docs for the exact command.
+
+To restore: stop the three services, copy a backup over `$VARDI_DB`, delete any
+`vardi.db-wal`/`vardi.db-shm` next to it, run `vardi migrate`, and start the services.
+
 ## Optional: calendar feed over HTTPS
 
 Needs ports 80 and 443 open (Oracle: VCN security list ingress rules, plus the

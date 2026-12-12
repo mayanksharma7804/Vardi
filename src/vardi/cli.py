@@ -7,6 +7,7 @@
     vardi status                          per-source health from the database
     vardi worker                          run forever: watch sources, send alerts (VM only)
     vardi eval [titles|fields|lists|projection|all]   accuracy report from eval/labels
+    vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
     vardi latency                         alert latency, lead/lag vs other channels
     vardi competitor <@ch> <item> "<time>"  log another channel's post time (IST)
 """
@@ -233,6 +234,21 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_backup(args) -> int:
+    from vardi.backup import backup_db
+    from vardi.db.models import DEFAULT_DB_PATH
+
+    db = Path(args.db) if args.db else DEFAULT_DB_PATH
+    out = Path(args.dir) if args.dir else db.parent / "backups"
+    try:
+        dest = backup_db(db, out, keep=args.keep)
+    except (FileNotFoundError, ValueError) as e:
+        _print(str(e))
+        return 2
+    _print(f"backup ok: {dest} ({dest.stat().st_size // 1024} KiB)")
+    return 0
+
+
 def cmd_latency(args) -> int:
     from vardi.db.models import init_db, make_engine
     from vardi.eval.latency import render_latency
@@ -336,6 +352,11 @@ def main(argv: list[str] | None = None) -> int:
     evp.add_argument("--catalogue", help="for the projection backtest; default: config/entries.yaml")
     evp.add_argument("-o", "--out", help="write the markdown report here, e.g. eval/reports/2027-01.md")
     evp.set_defaults(func=cmd_eval)
+    bkp = sub.add_parser("backup", help="online copy of the database, integrity-checked")
+    bkp.add_argument("--db")
+    bkp.add_argument("--dir", help="default: <db folder>/backups")
+    bkp.add_argument("--keep", type=int, default=14, help="newest copies to keep")
+    bkp.set_defaults(func=cmd_backup)
     lp = sub.add_parser("latency", help="alert latency and lead/lag against other channels")
     lp.add_argument("--db")
     lp.set_defaults(func=cmd_latency)

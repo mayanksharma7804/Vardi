@@ -1,0 +1,16 @@
+[Unit]
+Description=Vardi nightly database backup (integrity-checked, keeps 14 copies)
+
+[Service]
+Type=oneshot
+User=vardi
+WorkingDirectory=/opt/vardi
+EnvironmentFile=/opt/vardi/.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/bin/sh -c 'exec /opt/vardi/.venv/bin/vardi backup --db "$VARDI_DB" --dir /var/lib/vardi/backups --keep 14'
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/vardi /opt/vardi/data
