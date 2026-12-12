@@ -25,6 +25,7 @@ from vardi.check.scam import check_text
 from vardi.db.models import Document, Item
 from vardi.docs.store import DOCS_DIR
 from vardi.exams.lifecycle import timeline
+from vardi.exams.stats import cutoff_history, funnel, render_cutoffs, render_funnel
 from vardi.lists.store import find_everywhere, render_find
 from vardi.users.store import (
     UserInputError,
@@ -47,6 +48,7 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 /exams: exam ids you can follow
 /subscribe <exam>, /unsubscribe <exam>, /subs
 /status <cycle>: timeline, e.g. /status afcat-2027-1
+/cutoff <exam>: total marks of recommended candidates, past cycles
 /myroll <cycle> <roll no>: DM me when a list with my roll number is out
 /find <roll no>: search the lists Vardi has read
 /check <link or message>: is it from an official source?
@@ -207,7 +209,14 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
     if cmd == "status":
         if len(args) != 1 or not _CYCLE_KEY.match(args[0].lower()):
             return "Usage: /status <cycle>, e.g. /status afcat-2027-1"
-        return timeline(session, args[0].lower()).render()
+        key = args[0].lower()
+        text = timeline(session, key).render()
+        f = render_funnel(funnel(session, key))
+        return text + ("\n" + f if f else "")
+    if cmd == "cutoff":
+        if len(args) != 1 or args[0].lower() not in family_ids():
+            return "Usage: /cutoff <exam>, e.g. /cutoff cds. See /exams."
+        return render_cutoffs(args[0].lower(), cutoff_history(session, args[0].lower()))
     if cmd == "myroll":
         if len(args) != 2 or not _CYCLE_KEY.match(args[0].lower()):
             return "Usage: /myroll <cycle> <roll no>, e.g. /myroll afcat-2027-1 2701234"
