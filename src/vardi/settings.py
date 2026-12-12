@@ -5,6 +5,8 @@
     VARDI_ADMIN_CHAT_ID   private admin/test chat for health alerts
     VARDI_DB              path to the SQLite file (default: data/vardi.db)
     VARDI_HEALTHCHECK_URL optional healthchecks.io ping URL
+    VARDI_PUBLIC_URL      optional public base URL of the API, e.g. https://vardi.duckdns.org
+                          (enables /calendar links in the bot)
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ class Settings:
     admin_chat_id: str = ""
     db_path: str | None = None
     healthcheck_url: str = ""
+    public_url: str = ""
 
     @property
     def telegram_enabled(self) -> bool:
@@ -33,4 +36,5 @@ def load_settings() -> Settings:
         admin_chat_id=os.environ.get("VARDI_ADMIN_CHAT_ID", "").strip(),
         db_path=os.environ.get("VARDI_DB") or None,
         healthcheck_url=os.environ.get("VARDI_HEALTHCHECK_URL", "").strip(),
+        public_url=os.environ.get("VARDI_PUBLIC_URL", "").strip().rstrip("/"),
     )

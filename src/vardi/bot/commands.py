@@ -28,6 +28,7 @@ from vardi.exams.lifecycle import timeline
 from vardi.lists.store import find_everywhere, render_find
 from vardi.users.store import (
     UserInputError,
+    calendar_token,
     delete_user,
     family_ids,
     load_profile,
@@ -50,6 +51,7 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 /find <roll no>: search the lists Vardi has read
 /check <link or message>: is it from an official source?
 /doc <number>: the official PDF from an alert, with its SHA-256
+/calendar: private calendar link with deadlines of exams you follow
 /profile: set DOB, gender and qualifications for the two below
 /eligible: entries you can apply for
 /attempts: attempts left, flying counted separately
@@ -94,6 +96,7 @@ class BotContext:
     limiter: RateLimiter = field(default_factory=lambda: RateLimiter(limit=10, window_s=3600))
     today: Callable[[], date] = date.today
     docs_dir: Path = DOCS_DIR
+    public_url: str = ""  # API base URL; empty → /calendar not available yet
 
 
 @dataclass(frozen=True)
@@ -247,6 +250,15 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
         if found is None:
             return "No stored PDF with that number. Use the number shown in an alert after /doc."
         return DocReply(found[0].sha256, doc_caption(*found))
+    if cmd in ("calendar", "resetcalendar"):
+        if not ctx.public_url:
+            return "The calendar feed is not set up yet. Telegram reminders still work."
+        token = calendar_token(session, uid, reset=cmd == "resetcalendar")
+        return (("New link. The old one no longer works.\n" if cmd == "resetcalendar" else "")
+                + f"Your private calendar link:\n{ctx.public_url}/calendar/{token}.ics\n\n"
+                "Google Calendar: Other calendars → From URL. It shows deadlines of exams you follow.\n"
+                "Calendar apps refresh subscribed links slowly (often hours); Telegram reminders are faster.\n"
+                "Anyone with this link can see which exams you follow. /resetcalendar makes a new one.")
     if cmd == "mydata":
         return my_data(session, uid).render()
     if cmd == "deleteme":

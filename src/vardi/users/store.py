@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,7 +17,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from vardi.catalog.attempts import CpssStatus, Profile
-from vardi.db.models import Outbox, Subscription, User, UserProfile, UserRoll, utcnow
+from vardi.db.models import CalendarToken, Outbox, Subscription, User, UserProfile, UserRoll, utcnow
 from vardi.exams.linker import load_families
 
 ROLL_RE = re.compile(r"^[A-Za-z0-9/-]{4,20}$")
@@ -130,6 +131,28 @@ def rolls_for_exam(session: Session, exam_key: str) -> list[tuple[int, str]]:
         select(UserRoll).where(UserRoll.exam_key == exam_key).order_by(UserRoll.user_id))]
 
 
+# --- private calendar feed ---------------------------------------------------
+
+
+def calendar_token(session: Session, user_id: int, *, reset: bool = False) -> str:
+    """The user's calendar token, created on first use; ``reset`` issues a new one."""
+    touch_user(session, user_id)
+    row = session.get(CalendarToken, user_id)
+    if row is None:
+        row = CalendarToken(user_id=user_id, token=secrets.token_urlsafe(24))
+        session.add(row)
+    elif reset:
+        row.token, row.created_at = secrets.token_urlsafe(24), utcnow()
+    session.flush()
+    return row.token
+
+
+def user_for_calendar_token(session: Session, token: str) -> int | None:
+    if not token or len(token) > 64:
+        return None
+    return session.scalars(select(CalendarToken.user_id).where(CalendarToken.token == token)).first()
+
+
 # --- /mydata and /deleteme ---------------------------------------------------
 
 
@@ -172,6 +195,7 @@ def delete_user(session: Session, user_id: int) -> int:
         delete(Subscription).where(Subscription.user_id == user_id),
         delete(UserProfile).where(UserProfile.user_id == user_id),
         delete(UserRoll).where(UserRoll.user_id == user_id),
+        delete(CalendarToken).where(CalendarToken.user_id == user_id),
         # sent messages too: their text can contain the user's roll number
         delete(Outbox).where(Outbox.chat_id == str(user_id)),
         delete(User).where(User.id == user_id),

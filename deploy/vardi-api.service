@@ -1,0 +1,23 @@
+[Unit]
+Description=Vardi HTTP API (calendar feeds) on 127.0.0.1:8010
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vardi
+WorkingDirectory=/opt/vardi
+EnvironmentFile=/opt/vardi/.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/vardi/.venv/bin/vardi api --host 127.0.0.1 --port 8010
+Restart=always
+RestartSec=10
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/vardi /opt/vardi/data
+
+[Install]
+WantedBy=multi-user.target

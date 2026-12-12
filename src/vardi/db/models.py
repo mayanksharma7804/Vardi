@@ -206,6 +206,16 @@ class UserProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CalendarToken(Base):
+    """Secret token in a user's private calendar URL. /resetcalendar replaces it."""
+
+    __tablename__ = "calendar_tokens"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class UserRoll(Base):
     """A roll number a user asked Vardi to watch for in lists of one exam cycle (/myroll)."""
 

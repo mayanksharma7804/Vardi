@@ -45,11 +45,35 @@ poll a token at a time (Telegram rejects a second `getUpdates` caller).
 
 Check health: `vardi status`, the admin Telegram chat, and healthchecks.io.
 
+## Optional: calendar feed over HTTPS
+
+Needs ports 80 and 443 open (Oracle: VCN security list ingress rules, plus the
+instance firewall) and a free DuckDNS name pointing at the VM's public IP.
+
+```bash
+# API on 127.0.0.1:8010 (not reachable from outside without Caddy)
+sudo cp deploy/vardi-api.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now vardi-api
+curl -s http://127.0.0.1:8010/healthz
+
+# Caddy for HTTPS (edit the hostname in deploy/Caddyfile first)
+sudo apt-get install -y caddy
+sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo iptables -I INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT && sudo netfilter-persistent save
+
+# Tell the bot the public URL, then restart it
+echo 'VARDI_PUBLIC_URL=https://vardi.duckdns.org' | sudo -u vardi tee -a .env
+sudo systemctl restart vardi-bot
+```
+
+The Caddyfile has no access log on purpose: a private calendar path contains the
+user's token. Do not add one.
+
 ## Updating
 
 ```bash
 cd /opt/vardi
 sudo -u vardi -H git pull --ff-only
 sudo -u vardi -H bash -c 'UV_PYTHON_DOWNLOADS=never ~/.local/bin/uv sync --no-dev --python /usr/bin/python3.12'
-sudo systemctl restart vardi-worker vardi-bot
+sudo systemctl restart vardi-worker vardi-bot vardi-api
 ```

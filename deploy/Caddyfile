@@ -1,0 +1,16 @@
+# Caddy: HTTPS in front of the Vardi API (automatic certificates).
+# Replace the hostname with your DuckDNS name. Only the calendar and health paths are exposed.
+# No access log on purpose: a private calendar URL contains the user's token.
+vardi.duckdns.org {
+	@allowed path /healthz /calendar/*
+	handle @allowed {
+		reverse_proxy 127.0.0.1:8010
+	}
+	handle {
+		respond 404
+	}
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}

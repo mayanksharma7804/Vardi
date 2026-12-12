@@ -181,7 +181,7 @@ def cmd_bot(args) -> int:
     hosts = official_hosts(load_sources())
     rules, cycles = load_catalogue(hosts=hosts)
     _print(f"catalogue: {len(rules)} entries, {len(cycles)} cycles (incl. projected)")
-    ctx = BotContext(official_hosts=hosts, rules=rules, cycles=cycles)
+    ctx = BotContext(official_hosts=hosts, rules=rules, cycles=cycles, public_url=settings.public_url)
 
     async def go():
         client = TelegramClient(settings.bot_token)
@@ -192,6 +192,19 @@ def cmd_bot(args) -> int:
 
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(go())
+    return 0
+
+
+def cmd_api(args) -> int:
+    import uvicorn
+
+    from vardi.api.app import create_app
+    from vardi.db.models import init_db, make_engine
+    from vardi.settings import load_settings
+
+    settings = load_settings()
+    app = create_app(init_db(make_engine(args.db or settings.db_path)))
+    uvicorn.run(app, host=args.host, port=args.port, proxy_headers=True, server_header=False)
     return 0
 
 
@@ -231,6 +244,11 @@ def main(argv: list[str] | None = None) -> int:
     bp = sub.add_parser("bot", help="run the Telegram bot (long polling)")
     bp.add_argument("--db")
     bp.set_defaults(func=cmd_bot)
+    ap = sub.add_parser("api", help="HTTP API: calendar feeds (default 127.0.0.1:8010)")
+    ap.add_argument("--db")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8010)
+    ap.set_defaults(func=cmd_api)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)
