@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from vardi.config import Source, load_sources
 from vardi.docs.store import DOCS_DIR
 from vardi.enrich import Enrichment, enrich_item
+from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
 from vardi.notify.digest import queue_sitrep
 from vardi.notify.format import format_degraded_alert, format_item_alert
@@ -26,6 +27,7 @@ from vardi.notify.reminders import REMINDER_FIELDS, schedule_reminders
 from vardi.notify.telegram import TelegramClient
 from vardi.pipeline import CycleResult, run_source_once
 from vardi.settings import Settings
+from vardi.users.store import subscribers
 
 log = logging.getLogger("vardi.worker")
 
@@ -37,11 +39,17 @@ def queue_alerts(session: Session, result: CycleResult, source: Source, settings
                  enrichments: dict[int, Enrichment] | None = None) -> int:
     queued = 0
     enrichments = enrichments or {}
-    if settings.channel_id and source.id not in NO_ALERT_SOURCES:
+    if source.id not in NO_ALERT_SOURCES:
+        families = load_lifecycles()
         for item in result.new_items:
             text = format_item_alert(item, source, enrichments.get(item.id))
-            queued += enqueue(session, key=f"item:{item.id}:channel", chat_id=settings.channel_id,
-                              kind="item", text=text, item_id=item.id)
+            if settings.channel_id:
+                queued += enqueue(session, key=f"item:{item.id}:channel", chat_id=settings.channel_id,
+                                  kind="item", text=text, item_id=item.id)
+            if item.exam_key:  # personal DMs to subscribers of this exam family
+                for uid in subscribers(session, family_of(item.exam_key, families).id):
+                    queued += enqueue(session, key=f"item:{item.id}:user:{uid}", chat_id=str(uid),
+                                      kind="item_dm", text=text, item_id=item.id)
     if settings.admin_chat_id and result.status == "degraded":
         reason = (result.diff.suspicious if result.diff and result.diff.suspicious
                   else "parser fell back to generic")

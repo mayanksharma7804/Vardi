@@ -5,11 +5,13 @@ Alembic migrations come later; for now ``init_db`` creates the tables.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -166,3 +168,52 @@ class Document(Base):
     http_last_modified: Mapped[str | None] = mapped_column(String(128))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     tg_file_id: Mapped[str | None] = mapped_column(String(256))
+
+
+# --- Users (bot). Personal data is kept to a minimum and removed by /deleteme. ---
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)  # Telegram user id
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+    __table_args__ = (UniqueConstraint("user_id", "family", name="uq_sub_user_family"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    family: Mapped[str] = mapped_column(String(32), index=True)  # exam family id, e.g. "afcat"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserProfile(Base):
+    """Inputs for /eligible and /attempts. Never sent to any third party."""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    dob: Mapped[date] = mapped_column(Date)
+    gender: Mapped[str] = mapped_column(String(8))
+    married: Mapped[bool] = mapped_column(Boolean, default=False)
+    qualifications: Mapped[str] = mapped_column(Text, default="[]")  # JSON list
+    expected: Mapped[str] = mapped_column(Text, default="{}")  # JSON {qualification: iso date}
+    cpss: Mapped[str] = mapped_column(String(16), default="not_taken")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserRoll(Base):
+    """A roll number a user asked Vardi to watch for in lists of one exam cycle (/myroll)."""
+
+    __tablename__ = "user_rolls"
+    __table_args__ = (UniqueConstraint("user_id", "exam_key", name="uq_roll_user_exam"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    exam_key: Mapped[str] = mapped_column(String(64), index=True)
+    roll_no: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
