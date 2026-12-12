@@ -63,6 +63,9 @@ def _settings_checks(s: Settings) -> list[Check]:
                                ("VARDI_ADMIN_CHAT_ID", s.admin_chat_id, WARN),
                                ("VARDI_HEALTHCHECK_URL", s.healthcheck_url, WARN)]:
         out.append(Check(OK, f"{name} is set") if value else Check(level, f"{name} is not set"))
+    if not s.bot_username:
+        out.append(Check(WARN, "VARDI_BOT_USERNAME is not set (or not a valid username): channel posts "
+                               "will not carry one-tap follow links"))
     if s.public_url and not s.public_url.startswith("https://"):
         out.append(Check(FAIL, "VARDI_PUBLIC_URL must start with https:// (calendar links carry a private token)"))
     elif not s.public_url:

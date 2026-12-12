@@ -12,7 +12,7 @@ from vardi.settings import Settings
 
 TOKEN = "123456:SECRET-TOKEN-VALUE"
 FULL = Settings(bot_token=TOKEN, channel_id="@vardi", admin_chat_id="1", healthcheck_url="https://hc.example/x",
-                public_url="https://vardi.example")
+                public_url="https://vardi.example", bot_username="VardiAlertsBot")
 
 
 def _levels(checks, needle):
@@ -26,6 +26,7 @@ def test_settings_checks_never_print_secrets(tmp_path):
     bare = run_checks(Settings(), tmp_path / "v.db")
     assert _levels(bare, "VARDI_BOT_TOKEN") == [FAIL]
     assert _levels(bare, "VARDI_CHANNEL_ID") == [WARN]
+    assert _levels(bare, "VARDI_BOT_USERNAME") == [WARN] and _levels(checks, "VARDI_BOT_USERNAME") == []
     http = run_checks(Settings(bot_token=TOKEN, public_url="http://vardi.example"), tmp_path / "v.db")
     assert _levels(http, "VARDI_PUBLIC_URL") == [FAIL]
 
