@@ -56,8 +56,13 @@ def queue_alerts(session: Session, result: CycleResult, source: Source, settings
         for item in result.new_items:
             text = format_item_alert(item, source, enrichments.get(item.id))
             if settings.channel_id:
+                follow = None
+                if settings.bot_username and item.exam_key:
+                    fam = family_of(item.exam_key, families).id
+                    follow = (fam, f"https://t.me/{settings.bot_username}?start={fam}")
+                channel_text = format_item_alert(item, source, enrichments.get(item.id), follow=follow)
                 queued += enqueue(session, key=f"item:{item.id}:channel", chat_id=settings.channel_id,
-                                  kind="item", text=text, item_id=item.id)
+                                  kind="item", text=channel_text, item_id=item.id)
             if item.exam_key:  # personal DMs to subscribers of this exam family
                 for uid in subscribers(session, family_of(item.exam_key, families).id):
                     queued += enqueue(session, key=f"item:{item.id}:user:{uid}", chat_id=str(uid),

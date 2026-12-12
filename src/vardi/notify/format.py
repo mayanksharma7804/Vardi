@@ -52,7 +52,9 @@ def _fmt_value(value) -> str:
     return str(value)
 
 
-def format_item_alert(item: Item, source: Source, enrichment: Enrichment | None = None) -> str:
+def format_item_alert(item: Item, source: Source, enrichment: Enrichment | None = None, *,
+                      follow: tuple[str, str] | None = None) -> str:
+    """``follow`` = (exam family, deep-link URL): a one-tap "follow" line for channel posts."""
     emoji, label = _TYPE_LABEL.get(item.type, _TYPE_LABEL["other"])
     changes = enrichment.changes if enrichment else []
     if changes and any(c.old for c in changes):
@@ -79,6 +81,9 @@ def format_item_alert(item: Item, source: Source, enrichment: Enrichment | None 
         lines.append(f'🔗 <a href="{escape(source.url, quote=True)}">{escape(source.name)}</a>')
     if enrichment and enrichment.doc:
         lines.append(f"🔐 SHA-256 <code>{enrichment.doc.sha256[:12]}…</code> · /doc {item.id}")
+    if follow is not None:
+        fam, url = follow
+        lines.append(f'➕ <a href="{escape(url, quote=True)}">Get {escape(fam)} alerts in a DM</a>')
     if item.type_conf < 0.6:
         lines.append("<i>Type not recognised automatically — open the official link.</i>")
     lines += ["", f"<i>{escape(DISCLAIMER)}</i>"]

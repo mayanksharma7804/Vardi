@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 
 
@@ -23,11 +24,17 @@ class Settings:
     db_path: str | None = None
     healthcheck_url: str = ""
     public_url: str = ""
+    bot_username: str = ""  # without "@"; enables follow links in channel posts
     ocr: bool = False  # VARDI_OCR=1: read scanned pages with tesseract (install it first)
 
     @property
     def telegram_enabled(self) -> bool:
         return bool(self.bot_token and (self.channel_id or self.admin_chat_id))
+
+
+def _bot_username(raw: str) -> str:
+    name = raw.strip().lstrip("@")
+    return name if re.fullmatch(r"[A-Za-z0-9_]{5,32}", name) else ""
 
 
 def load_settings() -> Settings:
@@ -39,4 +46,5 @@ def load_settings() -> Settings:
         healthcheck_url=os.environ.get("VARDI_HEALTHCHECK_URL", "").strip(),
         public_url=os.environ.get("VARDI_PUBLIC_URL", "").strip().rstrip("/"),
         ocr=os.environ.get("VARDI_OCR", "").strip() == "1",
+        bot_username=_bot_username(os.environ.get("VARDI_BOT_USERNAME", "")),
     )

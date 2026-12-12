@@ -46,7 +46,7 @@ listens on a public port except the optional calendar feed behind Caddy.
 
 ## Status
 
-Work in progress. Built and tested (351 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (352 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -84,7 +84,7 @@ Work in progress. Built and tested (351 tests), not yet deployed. No real eligib
 - `/subscribe` `/unsubscribe` `/subs` `/upcoming` `/exams` `/status` `/cutoff` `/myroll` `/find` `/check` `/doc` `/calendar` `/resetcalendar` `/profile` `/eligible` `/attempts` `/mydata` `/deleteme` `/privacy`
 - `/check` never opens links: exact-host allowlist, gov.in/nic.in, look-alike and homoglyph domains, shorteners, scam red flags, and whether the message matches a notice seen on an official site in the last 12 months; a forwarded PDF is compared by SHA-256 with the PDFs saved from official sites (fetched from Telegram, not kept)
 - `/doc` sends stored PDFs by cached Telegram `file_id` (uploaded once)
-- Command menu registered with Telegram at start (`setMyCommands`); deep link `t.me/<bot>?start=<exam>` follows an exam in one tap
+- Command menu registered with Telegram at start (`setMyCommands`); deep link `t.me/<bot>?start=<exam>` follows an exam in one tap (channel posts carry it when `VARDI_BOT_USERNAME` is set)
 
 **HTTP API** (FastAPI on 127.0.0.1:8010 behind Caddy): public and per-user private calendar feeds
 

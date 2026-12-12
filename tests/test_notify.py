@@ -129,3 +129,30 @@ def test_worker_alerts_admin_once_per_day_when_degraded():
     asyncio.run(cycle("<html><body>maintenance</body></html>"))
     admin = s.scalars(select(Outbox).where(Outbox.kind == "admin")).all()
     assert len(admin) == 1 and admin[0].chat_id == "42"
+
+
+def test_channel_post_gets_follow_link_only_with_bot_username(monkeypatch):
+    from vardi.pipeline import CycleResult
+    from vardi.settings import _bot_username
+    from vardi.users.store import subscribe
+    from vardi.worker import queue_alerts
+
+    assert _bot_username("@VardiAlertsBot") == "VardiAlertsBot"
+    assert _bot_username("bad name!") == "" and _bot_username("abc") == ""
+    text = format_item_alert(_item(), SRC, follow=("afcat", "https://t.me/VardiAlertsBot?start=afcat"))
+    assert '➕ <a href="https://t.me/VardiAlertsBot?start=afcat">Get afcat alerts in a DM</a>' in text
+
+    s = _session()
+    from vardi.db.models import SourceState
+
+    s.add(SourceState(id="sample", status="ok"))
+    s.flush()
+    item = _item(exam_key="afcat-2027-1")
+    s.add(item)
+    s.flush()
+    subscribe(s, 5, "afcat")
+    queue_alerts(s, CycleResult("sample", "ok", [item]), SRC,
+                 Settings(channel_id="@vardi", bot_username="VardiAlertsBot"))
+    texts = {o.chat_id: o.text for o in s.scalars(select(Outbox))}
+    assert "start=afcat" in texts["@vardi"]
+    assert "start=afcat" not in texts["5"]  # followers already follow it
