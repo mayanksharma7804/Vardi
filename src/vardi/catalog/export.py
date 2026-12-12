@@ -55,5 +55,5 @@ def write_export(cat: CatalogueFile, out_dir: Path, today: date) -> tuple[Path, 
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = (out_dir / "entries.json", out_dir / "cycles.json")
     for path, payload in zip(paths, (entries, cycles), strict=True):
-        path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     return paths
