@@ -20,12 +20,15 @@ PER_CHAT_MIN_GAP_S = 3.1
 
 
 def enqueue(session: Session, *, key: str, chat_id: str, kind: str, text: str,
-            item_id: int | None = None) -> bool:
-    """Queue a message. Returns False if a message with this key was already queued."""
+            item_id: int | None = None, send_at: datetime | None = None) -> bool:
+    """Queue a message (optionally not before ``send_at``, UTC).
+
+    Returns False if a message with this key was already queued.
+    """
     try:
         with session.begin_nested():
             session.add(Outbox(idempotency_key=key, chat_id=chat_id, kind=kind, text=text,
-                               item_id=item_id))
+                               item_id=item_id, next_attempt_at=send_at or utcnow()))
         return True
     except IntegrityError:
         return False
@@ -37,15 +40,21 @@ def _aware(dt: datetime) -> datetime:
 
 
 def pending(session: Session, limit: int = 100) -> list[Outbox]:
-    """Unsent messages whose retry time has come, oldest first."""
+    """Unsent messages whose send/retry time has come, oldest first.
+
+    The time filter runs in SQL so that many future-dated reminders can never
+    crowd due messages out of the batch. (SQLite stores these UTC values without
+    an offset, so the string comparison is chronological.)
+    """
     now = utcnow()
     candidates = session.scalars(
         select(Outbox)
-        .where(Outbox.sent_at.is_(None), Outbox.attempts < MAX_ATTEMPTS)
+        .where(Outbox.sent_at.is_(None), Outbox.attempts < MAX_ATTEMPTS,
+               Outbox.next_attempt_at <= now)
         .order_by(Outbox.id)
-        .limit(limit * 2)
+        .limit(limit)
     )
-    return [m for m in candidates if _aware(m.next_attempt_at) <= now][:limit]
+    return [m for m in candidates if _aware(m.next_attempt_at) <= now]
 
 
 async def drain(session: Session, client: TelegramClient, *, sleep=asyncio.sleep,
