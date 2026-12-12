@@ -161,6 +161,36 @@ def cmd_worker(args) -> int:
     return 0
 
 
+def cmd_bot(args) -> int:
+    import logging
+
+    from vardi.bot.commands import BotContext
+    from vardi.bot.poller import poll_forever
+    from vardi.check.domain import official_hosts
+    from vardi.db.models import init_db, make_engine
+    from vardi.notify.telegram import TelegramClient
+    from vardi.settings import load_settings
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    settings = load_settings()
+    if not settings.bot_token:
+        _print("error: set VARDI_BOT_TOKEN")
+        return 1
+    make_session = init_db(make_engine(args.db or settings.db_path))
+    ctx = BotContext(official_hosts=official_hosts(load_sources()))
+
+    async def go():
+        client = TelegramClient(settings.bot_token)
+        try:
+            await poll_forever(make_session, client, ctx)
+        finally:
+            await client.aclose()
+
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(go())
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -194,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     cp = sub.add_parser("check", help="is this link/message from an official source? (never opens links)")
     cp.add_argument("text")
     cp.set_defaults(func=cmd_check)
+    bp = sub.add_parser("bot", help="run the Telegram bot (long polling)")
+    bp.add_argument("--db")
+    bp.set_defaults(func=cmd_bot)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)

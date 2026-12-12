@@ -1,4 +1,4 @@
-"""Minimal Telegram Bot API client for sending messages (the interactive bot comes later)."""
+"""Minimal Telegram Bot API client: send messages and long-poll for updates."""
 
 from __future__ import annotations
 
@@ -24,12 +24,22 @@ class TelegramClient:
         await self._client.aclose()
 
     async def send_message(self, chat_id: str, text: str) -> dict:
+        return await self._call("sendMessage", {
+            "chat_id": chat_id, "text": text, "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": True},
+        })
+
+    async def get_updates(self, offset: int | None, *, timeout_s: int = 30) -> list[dict]:
+        """Long-poll for new messages (only "message" updates are requested)."""
+        payload = {"timeout": timeout_s, "allowed_updates": ["message"]}
+        if offset is not None:
+            payload["offset"] = offset
+        return await self._call("getUpdates", payload, timeout=timeout_s + 10)
+
+    async def _call(self, method: str, payload: dict, *, timeout: float | None = None) -> dict | list:
         try:
-            resp = await self._client.post(
-                f"{self._base}/sendMessage",
-                json={"chat_id": chat_id, "text": text, "parse_mode": "HTML",
-                      "link_preview_options": {"is_disabled": True}},
-            )
+            resp = await self._client.post(f"{self._base}/{method}", json=payload,
+                                           timeout=timeout or self._client.timeout)
         except httpx.HTTPError as exc:
             raise TelegramError(f"network error: {exc.__class__.__name__}") from exc
         try:
