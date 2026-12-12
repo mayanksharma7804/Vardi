@@ -22,6 +22,7 @@ from vardi.db.models import (
     User,
     utcnow,
 )
+from vardi.eval.latency import dur, percentile, pipeline_latency
 from vardi.notify.outbox import MAX_ATTEMPTS, enqueue
 from vardi.notify.reminders import IST
 from vardi.users.usage import command_line, counts
@@ -85,6 +86,9 @@ def build_admin_summary(session: Session, now: datetime | None = None, *,
     dead = _count(session, select(func.count()).select_from(Outbox)
                   .where(Outbox.sent_at.is_(None), Outbox.attempts >= MAX_ATTEMPTS, Outbox.created_at >= since))
     lines.append(f"\nLast 24 h: {new_items} new notices, {sent} messages sent")
+    if lat := pipeline_latency(session, since):
+        lines.append(f"Alert latency: p50 {dur(percentile(lat, 50))}, p95 {dur(percentile(lat, 95))} "
+                     f"({len(lat)} alerts)")
     if waiting or dead:
         lines.append(f"⚠️ Messages retrying: {waiting}, given up: {dead}")
 

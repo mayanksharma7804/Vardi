@@ -138,3 +138,15 @@ def test_detection_latency_from_last_modified():
     assert sorted(lat) == [600.0, 3600.0] and skipped == 3
     assert "| 2 | 10.0 min | 60.0 min | 60.0 min |" in render_latency(s)
     assert "3 left out as not an upload time" in render_latency(s)
+
+
+def test_admin_summary_shows_last_day_latency():
+    from vardi.notify.admin import build_admin_summary
+
+    s = _session()
+    _item(s, 1, T0 - timedelta(days=3), timedelta(minutes=9))  # sent days ago: not counted
+    _item(s, 2, T0, timedelta(seconds=30))
+    _item(s, 3, T0, timedelta(seconds=50))
+    assert sorted(pipeline_latency(s, since=T0 - timedelta(hours=1))) == [30.0, 50.0]
+    text = build_admin_summary(s, T0 + timedelta(hours=2))
+    assert "Alert latency: p50 30 s, p95 50 s (2 alerts)" in text

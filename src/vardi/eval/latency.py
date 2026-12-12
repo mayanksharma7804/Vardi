@@ -38,18 +38,19 @@ def median(values: list[float]) -> float:
     return s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2
 
 
-def _channel_sends(session: Session) -> dict[int, datetime]:
-    rows = session.execute(
-        select(Outbox.item_id, Outbox.sent_at).where(
-            Outbox.idempotency_key.like("item:%:channel"), Outbox.sent_at.is_not(None),
-            Outbox.item_id.is_not(None))
-    ).all()
+def _channel_sends(session: Session, since: datetime | None = None) -> dict[int, datetime]:
+    q = select(Outbox.item_id, Outbox.sent_at).where(
+        Outbox.idempotency_key.like("item:%:channel"), Outbox.sent_at.is_not(None), Outbox.item_id.is_not(None))
+    if since is not None:
+        q = q.where(Outbox.sent_at >= since)
+    rows = session.execute(q).all()
     return {item_id: _utc(sent) for item_id, sent in rows}
 
 
-def pipeline_latency(session: Session) -> list[float]:
-    """Seconds from first seen to sent on the channel, one value per alerted item."""
-    sends = _channel_sends(session)
+def pipeline_latency(session: Session, since: datetime | None = None) -> list[float]:
+    """Seconds from first seen to sent on the channel, one value per alerted item
+    (only alerts sent since ``since``, if given)."""
+    sends = _channel_sends(session, since)
     if not sends:
         return []
     items = session.execute(select(Item.id, Item.first_seen_at).where(Item.id.in_(list(sends)))).all()
@@ -111,7 +112,7 @@ def competitor_leads(session: Session) -> dict[str, list[float]]:
     return dict(out)
 
 
-def _dur(seconds: float) -> str:
+def dur(seconds: float) -> str:
     if abs(seconds) < 90:
         return f"{seconds:.0f} s"
     if abs(seconds) < 90 * 60:
@@ -124,13 +125,13 @@ def render_latency(session: Session) -> str:
     det, skipped = detection_latency(session)
     if det:
         lines += ["", md_table(["Notices", "p50", "p95", "Max"],
-                               [[len(det), _dur(percentile(det, 50)), _dur(percentile(det, 95)), _dur(max(det))]])]
+                               [[len(det), dur(percentile(det, 50)), dur(percentile(det, 95)), dur(max(det))]])]
         lines.append("(PDF uploaded, per its HTTP Last-Modified → first seen by Vardi"
                      + (f"; {skipped} left out as not an upload time)" if skipped else ")"))
     lat = pipeline_latency(session)
     if lat:
         lines += ["", md_table(["Alerts sent", "p50", "p95", "Max"],
-                               [[len(lat), _dur(percentile(lat, 50)), _dur(percentile(lat, 95)), _dur(max(lat))]])]
+                               [[len(lat), dur(percentile(lat, 50)), dur(percentile(lat, 95)), dur(max(lat))]])]
         lines.append("(first seen on the official site → posted on the channel)")
     else:
         lines += ["", "No channel alerts sent yet."]
