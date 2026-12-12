@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (330 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (334 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -63,7 +63,7 @@ Work in progress. Built and tested (330 tests), not yet deployed. No real eligib
 - Usage without tracking people: anonymous daily command counters, risky `/check` count, users back 7+ days after joining (`vardi usage`)
 - Latency: PDF upload (HTTP Last-Modified) → first seen, first seen → posted (p50/p95), and lead/lag against other channels logged by hand (`vardi competitor`)
 
-**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | backup | eval | usage | latency | competitor | worker | bot | api`
+**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | doctor | backup | eval | usage | latency | competitor | worker | bot | api`
 
 **Not built yet:** the labelled sets themselves (they must be typed by hand from official PDFs), the optional LLM fallback.
 

@@ -7,6 +7,7 @@
     vardi status                          per-source health from the database
     vardi worker                          run forever: watch sources, send alerts (VM only)
     vardi eval [titles|fields|lists|projection|all]   accuracy report from eval/labels
+    vardi doctor                          read-only check of config, settings, database, OCR
     vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
     vardi usage [--days 7]                users, retention, command counts (anonymous)
     vardi latency                         alert latency, lead/lag vs other channels
@@ -236,6 +237,21 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_doctor(args) -> int:
+    from vardi.db.models import DEFAULT_DB_PATH
+    from vardi.doctor import FAIL, run_checks
+    from vardi.settings import load_settings
+
+    settings = load_settings()
+    db = Path(args.db or settings.db_path or DEFAULT_DB_PATH)
+    checks = run_checks(settings, db)
+    for ch in checks:
+        _print(ch.render())
+    failed = sum(ch.level == FAIL for ch in checks)
+    _print(f"\n{failed} problem(s) to fix before starting the services." if failed else "\nReady.")
+    return 1 if failed else 0
+
+
 def cmd_backup(args) -> int:
     from vardi.backup import backup_db
     from vardi.db.models import DEFAULT_DB_PATH
@@ -365,6 +381,9 @@ def main(argv: list[str] | None = None) -> int:
     evp.add_argument("--catalogue", help="for the projection backtest; default: config/entries.yaml")
     evp.add_argument("-o", "--out", help="write the markdown report here, e.g. eval/reports/2027-01.md")
     evp.set_defaults(func=cmd_eval)
+    dp = sub.add_parser("doctor", help="check config, settings, database and OCR (read-only)")
+    dp.add_argument("--db")
+    dp.set_defaults(func=cmd_doctor)
     bkp = sub.add_parser("backup", help="online copy of the database, integrity-checked")
     bkp.add_argument("--db")
     bkp.add_argument("--dir", help="default: <db folder>/backups")

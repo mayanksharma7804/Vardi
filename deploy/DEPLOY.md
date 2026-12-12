@@ -26,6 +26,9 @@ sudo -u vardi -H bash -c 'UV_PYTHON_DOWNLOADS=never ~/.local/bin/uv sync --no-de
 sudo -u vardi cp .env.example .env && sudo chmod 600 .env && sudo -u vardi nano .env
 #    VARDI_BOT_TOKEN, VARDI_CHANNEL_ID, VARDI_ADMIN_CHAT_ID, VARDI_HEALTHCHECK_URL
 
+# 3b. Create the database and check everything (read-only; never prints secrets)
+sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi migrate --db $VARDI_DB && .venv/bin/vardi doctor'
+
 # 4. First run: baseline (stores current notices, sends nothing)
 sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi run --once --db $VARDI_DB'
 sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi status --db $VARDI_DB'
@@ -101,5 +104,6 @@ cd /opt/vardi
 sudo -u vardi -H git pull --ff-only
 sudo -u vardi -H bash -c 'UV_PYTHON_DOWNLOADS=never ~/.local/bin/uv sync --no-dev --python /usr/bin/python3.12'
 sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi migrate --db $VARDI_DB'   # schema changes
+sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi doctor'
 sudo systemctl restart vardi-worker vardi-bot vardi-api
 ```
