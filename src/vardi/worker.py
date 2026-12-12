@@ -11,6 +11,7 @@ import logging
 import random
 import time
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
 import httpx
@@ -122,6 +123,12 @@ def queue_pdf_updates(session: Session, settings: Settings, updates: list[PdfUpd
             for uid in subscribers(session, family_of(u.item.exam_key, families).id):
                 queued += enqueue(session, key=f"item:{u.item.id}:pdf:{u.new_sha256[:16]}:user:{uid}",
                                   chat_id=str(uid), kind="item_dm", text=text, item_id=u.item.id)
+    if settings.admin_chat_id:  # a silent replacement is worth a human look at the PDF
+        lines = [f"📝 PDF re-check: {len(updates)} file(s) replaced at the same link"]
+        lines += [f"• /doc {u.item.id} {escape(u.item.title_raw[:80], quote=False)} "
+                  f"({len(u.changes)} date change(s))" for u in updates[:20]]
+        queued += enqueue(session, key=f"admin-recheck:{'-'.join(u.new_sha256[:8] for u in updates)[:100]}",
+                          chat_id=settings.admin_chat_id, kind="admin", text="\n".join(lines))
     if settings.channel_id:
         keys = {u.exam_key for u in updates if u.exam_key and any(c.field in REMINDER_FIELDS for c in u.changes)}
         for key in sorted(keys):

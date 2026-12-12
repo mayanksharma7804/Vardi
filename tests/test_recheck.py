@@ -125,6 +125,9 @@ def test_worker_queues_update_and_moves_reminders(tmp_path):
     assert any(k.startswith("item:1:pdf:") and k.endswith(":user:77") for k in keys)
     assert any(k.startswith("item:1:pdf:") and not k.endswith(":user:77") for k in keys)
     assert any(k.startswith("reminder:@vardi:afcat-2027-1:apply_end:2027-01-06") for k in keys)
+    assert queue_pdf_updates(s, Settings(admin_chat_id="9"), updates, now=NOW) == 1  # DMs already queued
+    admin = s.scalars(select(Outbox).where(Outbox.chat_id == "9")).one()
+    assert admin.text.startswith("📝 PDF re-check: 1 file(s) replaced at the same link\n• /doc 1 AFCAT 01/2027")
 
 
 def test_recheck_limit_takes_newest_first(tmp_path):
