@@ -47,7 +47,7 @@ class CheckReport:
             d.verdict in (Verdict.LIKELY_FAKE, Verdict.SHORTENER) for d in self.domains
         )
 
-    def summary(self) -> str:
+    def summary(self, extra: list[str] | None = None) -> str:
         lines = []
         for d in self.domains:
             lines.append(f"• {d.host}: {d.message}")
@@ -57,6 +57,7 @@ class CheckReport:
             lines += [f"• {f.message}" for f in self.flags]
         if not lines:
             lines.append("No links or red flags found.")
+        lines += extra or []
         lines.append("⚠️ Vardi is unofficial. Always confirm on the official website.")
         return "\n".join(lines)
 
@@ -83,3 +84,7 @@ def find_links(text: str) -> list[str]:
 def check_text(text: str, hosts: frozenset[str]) -> CheckReport:
     domains = [check_domain(link, hosts) for link in find_links(text)]
     return CheckReport(domains, red_flags(text))
+
+
+def strip_links(text: str) -> str:
+    return _URL_RE.sub(" ", text)

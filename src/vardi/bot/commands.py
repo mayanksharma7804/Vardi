@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from vardi.catalog.attempts import CpssStatus, Cycle, EntryRule, Profile, attempts_report
 from vardi.catalog.eligibility import find_eligible
 from vardi.catalog.render import render_attempts, render_eligibility
+from vardi.check.match import match_lines
 from vardi.check.scam import check_text
 from vardi.db.models import Document, Item
 from vardi.docs.store import DOCS_DIR
@@ -275,7 +276,7 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
         report = check_text(rest[:4000], ctx.official_hosts)
         if report.risky:
             count_use(session, "check:risky", ctx.today())
-        return report.summary()
+        return report.summary(match_lines(session, rest[:4000]))
     if cmd == "profile":
         if not args:
             p = load_profile(session, uid)
