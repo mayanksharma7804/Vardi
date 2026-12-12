@@ -13,16 +13,17 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from vardi.catalog.entries import CatalogueFile, CycleSpec
-from vardi.db.models import Fact
+from vardi.db.models import Fact, utcnow
 from vardi.exams.facts import current_facts
 
 DATE_FIELDS = ("apply_start", "apply_end")
+UNLISTED_FOR = timedelta(days=14)  # remind about a missing cycle for two weeks, then stop
 
 
 def _d(d: date) -> str:
@@ -80,22 +81,22 @@ def _family(exam_key: str) -> str:
     return "-".join(parts)
 
 
-def unlisted_cycles(session: Session, cat: CatalogueFile) -> list[str]:
-    """Exam keys with notified dates or DOB windows, in a family the catalogue tracks,
-    that no catalogue cycle points at yet."""
+def unlisted_cycles(session: Session, cat: CatalogueFile, *, since: datetime | None = None) -> list[str]:
+    """Exam keys with dates or DOB windows extracted since ``since``, in a family the
+    catalogue tracks, that no catalogue cycle points at yet."""
     listed = _by_key(cat)
     families = {_family(k) for k in listed}
     if not families:
         return []
-    keys = session.scalars(
-        select(Fact.exam_key).where(Fact.superseded_by.is_(None),
-                                    Fact.field.in_(("dob_window", "apply_end"))).distinct()
-    ).all()
+    q = select(Fact.exam_key).where(Fact.superseded_by.is_(None), Fact.field.in_(("dob_window", "apply_end")))
+    if since is not None:
+        q = q.where(Fact.valid_from >= since)
+    keys = session.scalars(q.distinct()).all()
     return sorted(k for k in keys if k not in listed and _family(k) in families)
 
 
-def render_catalogue_check(session: Session, cat: CatalogueFile) -> list[str]:
+def render_catalogue_check(session: Session, cat: CatalogueFile, now: datetime | None = None) -> list[str]:
     lines = [f"📚 Catalogue differs from a notice: {m.render()}" for m in find_mismatches(session, cat)]
     lines += [f"📚 {k} is notified but not in config/entries.yaml (still an estimate)"
-              for k in unlisted_cycles(session, cat)]
+              for k in unlisted_cycles(session, cat, since=(now or utcnow()) - UNLISTED_FOR)]
     return lines

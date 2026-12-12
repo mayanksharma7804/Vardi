@@ -52,7 +52,7 @@ def pipeline_latency(session: Session) -> list[float]:
     sends = _channel_sends(session)
     if not sends:
         return []
-    items = session.execute(select(Item.id, Item.first_seen_at).where(Item.id.in_(sends))).all()
+    items = session.execute(select(Item.id, Item.first_seen_at).where(Item.id.in_(list(sends)))).all()
     return [max(0.0, (sends[i] - _utc(seen)).total_seconds()) for i, seen in items]
 
 

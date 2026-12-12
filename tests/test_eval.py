@@ -291,3 +291,10 @@ def test_cli_eval_writes_report(tmp_path, capsys):
     assert main(["eval", "titles", "--labels", str(tmp_path), "-o", str(out)]) == 0
     assert "wrote" in capsys.readouterr().out
     assert "| Vardi rules | 100.0% | 100.0% |" in out.read_text(encoding="utf-8")
+
+
+def test_run_eval_reports_a_broken_catalogue(tmp_path):
+    bad = tmp_path / "entries.yaml"
+    bad.write_text("cycles:\n  - entry: nope\n", encoding="utf-8")
+    md = run_eval("projection", labels=tmp_path, catalogue=bad)
+    assert "The catalogue could not be loaded" in md

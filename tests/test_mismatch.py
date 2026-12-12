@@ -1,7 +1,7 @@
 """Catalogue vs notification facts: mismatches and unlisted cycles reach the admin."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from vardi.catalog.entries import CatalogueFile
 from vardi.catalog.mismatch import _family, find_mismatches, render_catalogue_check, unlisted_cycles
@@ -28,8 +28,9 @@ FLYING = {"entry": "afcat-flying", "label": "AFCAT 01/2027 Flying", "exam_key": 
 GROUND = {**FLYING, "entry": "afcat-ground", "label": "AFCAT 01/2027 Ground", "dob_min": "2002-01-02"}
 
 
-def _fact(s, exam_key, field, value):
-    s.add(Fact(exam_key=exam_key, field=field, value=json.dumps(value), confidence=0.9, method="anchor:0"))
+def _fact(s, exam_key, field, value, valid_from=NOW):
+    s.add(Fact(exam_key=exam_key, field=field, value=json.dumps(value), confidence=0.9, method="anchor:0",
+               valid_from=valid_from))
     s.flush()
 
 
@@ -93,3 +94,12 @@ def test_admin_summary_includes_catalogue_check():
     text = build_admin_summary(s, NOW, catalogue=broken)
     assert "📚 config/entries.yaml could not be loaded: cycle X refers to unknown entry y" in text
     assert "📚" not in build_admin_summary(s, NOW)
+
+
+def test_unlisted_reminder_stops_after_two_weeks():
+    s = _session()
+    _fact(s, "afcat-2026-2", "apply_end", "2026-06-30", valid_from=NOW - timedelta(days=30))
+    _fact(s, "afcat-2027-2", "apply_end", "2027-06-30", valid_from=NOW - timedelta(days=3))
+    lines = render_catalogue_check(s, _cat([FLYING]), NOW)
+    assert lines == ["📚 afcat-2027-2 is notified but not in config/entries.yaml (still an estimate)"]
+    assert unlisted_cycles(s, _cat([FLYING])) == ["afcat-2026-2", "afcat-2027-2"]  # no time limit

@@ -52,7 +52,10 @@ def _projection(catalogue: Path | None, today: date) -> str:
     from vardi.catalog.entries import load_catalogue
     from vardi.eval.projection import evaluate_projection
 
-    _, cycles = load_catalogue(catalogue, today=today)
+    try:
+        _, cycles = load_catalogue(catalogue, today=today)
+    except Exception as e:  # report it instead of losing the other sections
+        return f"### Projection backtest\n\nThe catalogue could not be loaded: {str(e)[:300]}"
     return evaluate_projection([c for c in cycles if not c.projected]).markdown()
 
 

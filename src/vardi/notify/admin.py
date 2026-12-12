@@ -109,7 +109,7 @@ def build_admin_summary(session: Session, now: datetime | None = None, *,
         except Exception as e:  # a broken catalogue must not stop the summary
             lines.append(f"📚 config/entries.yaml could not be loaded: {str(e)[:200]}")
         else:
-            lines += render_catalogue_check(session, cat)
+            lines += render_catalogue_check(session, cat, now)
     return "\n".join(lines)
 
 
