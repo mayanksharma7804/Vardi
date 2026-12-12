@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 from pdfgen import make_pdf
 
+from vardi.catalog.attempts import Cycle
 from vardi.eval.fields import LabelledDoc, baseline_extract, evaluate_fields, load_field_labels
 from vardi.eval.lists import GoldRow, LabelledList, evaluate_lists, load_list_labels
 from vardi.eval.metrics import accuracy, macro_f1, md_table, pct, per_class
+from vardi.eval.projection import backtest, evaluate_projection
 from vardi.eval.titles import baseline, evaluate_titles, load_titles
 
 
@@ -217,3 +219,36 @@ def test_load_list_labels_errors(tmp_path):
     (tmp_path / "m.csv").write_text("roll_no,name\n1,A\n", encoding="utf-8")
     with pytest.raises(ValueError, match="'roll' column"):
         load_list_labels(tmp_path)
+
+
+# --- projection -------------------------------------------------------------
+
+
+def _cyc(label, course, dob_min, dob_max, apply_end=None, entry="afcat-flying", projected=False):
+    return Cycle(entry, label, date.fromisoformat(dob_min), date.fromisoformat(dob_max),
+                 date.fromisoformat(course), apply_end=date.fromisoformat(apply_end) if apply_end else None,
+                 projected=projected)
+
+
+HISTORY = [
+    _cyc("AFCAT 01/2025", "2026-01-01", "2002-01-02", "2006-01-01", "2024-12-30"),
+    _cyc("AFCAT 02/2025", "2026-07-01", "2002-07-02", "2006-07-01", "2025-06-30"),
+    _cyc("AFCAT 01/2026", "2027-01-01", "2003-01-02", "2007-01-01", "2025-12-30"),  # exactly +6 months
+    _cyc("AFCAT 02/2026", "2027-07-01", "2003-07-02", "2007-07-01", "2026-07-05"),  # last date 5 days later
+]
+
+
+def test_backtest_predicts_each_cycle_from_earlier_ones():
+    preds = backtest(HISTORY + [_cyc("proj", "2028-01-01", "2004-01-02", "2008-01-01", projected=True)])
+    assert [(p.actual, p.history) for p in preds] == [("AFCAT 01/2026", 2), ("AFCAT 02/2026", 3)]
+    assert preds[0].errors == {"dob_min": 0, "dob_max": 0, "course_start": 0, "apply_end": 0}
+    assert preds[1].errors["apply_end"] == -5 and preds[1].errors["dob_min"] == 0
+    assert len(backtest(HISTORY, min_history=1)) == 3
+
+
+def test_projection_report():
+    md = evaluate_projection(HISTORY).markdown()
+    assert "2 predictions" in md
+    assert "| apply_end | 2 | 50.0% | 2.5 |" in md and "| dob_min | 2 | 100.0% | 0.0 |" in md
+    assert "afcat-flying → AFCAT 02/2026: apply_end -5d" in md
+    assert "Not enough cited cycles" in evaluate_projection(HISTORY[:2]).markdown()
