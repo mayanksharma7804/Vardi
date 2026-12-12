@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (261 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (291 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -54,9 +54,16 @@ Work in progress. Built and tested (261 tests), not yet deployed. No real eligib
 
 **Operations:** Alembic migrations (`vardi migrate`), daily admin summary, funnel and cut-off stats, systemd units, Caddyfile, fake-site integration test over real HTTP
 
-**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | worker | bot | api`
+**Evaluation** (`vardi eval`; labelling guide in `eval/labels/README.md`)
+- Titles: macro-F1 of the rules vs a naive keyword baseline
+- Fields: precision@shown, coverage and wrong values shown, vs a naive "keyword + first date" baseline, on a dev/test split
+- Lists: row precision/recall on roll numbers, exact name match, count-check pass rate
+- Projection backtest: each cited cycle predicted from the ones before it (exact match, mean error in days)
+- Latency: first seen → posted (p50/p95), and lead/lag against other channels logged by hand (`vardi competitor`)
 
-**Not built yet:** evaluation sets and `vardi eval`, competitor latency logging.
+**CLI:** `vardi sources | snapshot | fetch --dry-run | run --once | status | timeline | check | ics | export | migrate | eval | latency | competitor | worker | bot | api`
+
+**Not built yet:** the labelled sets themselves (they must be typed by hand from official PDFs), detection latency (publish-time estimate from Last-Modified / PDF CreationDate), the optional LLM fallback.
 
 ## Development
 
