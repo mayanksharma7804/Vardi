@@ -72,7 +72,11 @@ async def recheck_documents(session: Session, fetcher: PoliteFetcher, *, now: da
             continue  # e.g. the link now serves an error page; not a new version
         if stored.sha256 == item.document_sha256:
             continue
-        text = await asyncio.to_thread(extract_text, stored.path)
+        try:
+            text = await asyncio.to_thread(extract_text, stored.path)
+        except Exception as exc:  # a corrupt file must not crash the worker (and loop on restart)
+            log.warning("recheck of item %s: new file unreadable: %s", item.id, exc)
+            continue
         if session.get(Document, stored.sha256) is None:
             session.add(Document(sha256=stored.sha256, url=stored.url, size=stored.size, pages=len(text.pages),
                                  scanned_pages=",".join(map(str, text.scanned_pages)) or None,

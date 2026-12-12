@@ -142,3 +142,18 @@ def test_recheck_limit_takes_newest_first(tmp_path):
 
         assert asyncio.run(go()) == []
     assert route.call_count == 1 and route.calls[0].request.url.path == "/broken.pdf"  # item 5: newest id, same day
+
+
+def test_corrupt_new_file_is_skipped_not_fatal(tmp_path):
+    s = _setup()
+    with respx.mock:
+        respx.get(f"{SITE}/robots.txt").respond(404)
+        respx.get(f"{SITE}/n.pdf").respond(200, content=b"%PDF-1.4 truncated garbage")
+        respx.get(url__startswith=SITE).respond(304)
+
+        async def go():
+            async with PoliteFetcher(sleep=_nosleep, min_gap_s=0) as f:
+                return await recheck_documents(s, f, now=NOW, docs_dir=tmp_path)
+
+        assert asyncio.run(go()) == []
+    assert s.get(Item, 1).document_sha256 == sha256_bytes(OLD)  # unchanged: tried again tomorrow

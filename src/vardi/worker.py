@@ -155,10 +155,14 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
         while True:
             if recheck_due(utcnow(), last_recheck):
                 last_recheck = utcnow().astimezone(IST).date()
-                updates = await recheck_documents(session, fetcher)
-                queue_pdf_updates(session, settings, updates)
-                session.commit()
-                log.info("PDF re-check: %d changed", len(updates))
+                try:
+                    updates = await recheck_documents(session, fetcher)
+                    queue_pdf_updates(session, settings, updates)
+                    session.commit()
+                    log.info("PDF re-check: %d changed", len(updates))
+                except Exception:  # never let the daily extra stop the watcher
+                    session.rollback()
+                    log.exception("PDF re-check failed; next try tomorrow")
             now = time.monotonic()
             due = [s for s in sources if next_due[s.id] <= now]
             if due:
