@@ -1,7 +1,4 @@
-"""SQLite storage (SQLAlchemy 2). Week-1 tables: source state, fetch runs, items.
-
-Alembic migrations come later; for now ``init_db`` creates the tables.
-"""
+"""SQLite storage (SQLAlchemy 2). Schema changes go through Alembic (vardi.db.migrate)."""
 
 from __future__ import annotations
 
@@ -107,7 +104,13 @@ def make_engine(db_path: Path | str | None = None) -> Engine:
 
 
 def init_db(engine: Engine) -> sessionmaker:
-    Base.metadata.create_all(engine)
+    """Session factory for an engine whose schema is ready (see vardi.db.migrate)."""
+    if engine.url.database in (None, "", ":memory:"):
+        Base.metadata.create_all(engine)  # tests: fresh in-memory database
+    else:
+        from vardi.db.migrate import ensure_schema
+
+        ensure_schema(engine)
     return sessionmaker(engine, expire_on_commit=False)
 
 

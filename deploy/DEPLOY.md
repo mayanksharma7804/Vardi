@@ -71,9 +71,13 @@ user's token. Do not add one.
 
 ## Updating
 
+Services refuse to start on an outdated schema (instead of three of them racing to
+upgrade the same file), so always run `vardi migrate` before restarting.
+
 ```bash
 cd /opt/vardi
 sudo -u vardi -H git pull --ff-only
 sudo -u vardi -H bash -c 'UV_PYTHON_DOWNLOADS=never ~/.local/bin/uv sync --no-dev --python /usr/bin/python3.12'
+sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi migrate --db $VARDI_DB'   # schema changes
 sudo systemctl restart vardi-worker vardi-bot vardi-api
 ```

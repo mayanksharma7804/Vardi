@@ -208,6 +208,16 @@ def cmd_api(args) -> int:
     return 0
 
 
+def cmd_migrate(args) -> int:
+    from vardi.db.migrate import migrate
+    from vardi.db.models import make_engine
+    from vardi.settings import load_settings
+
+    rev = migrate(make_engine(args.db or load_settings().db_path))
+    _print(f"database schema at revision {rev}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="vardi", description="Vardi watcher (unofficial)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -249,6 +259,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8010)
     ap.set_defaults(func=cmd_api)
+    mp = sub.add_parser("migrate", help="upgrade the database schema (run after every update)")
+    mp.add_argument("--db")
+    mp.set_defaults(func=cmd_migrate)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)
