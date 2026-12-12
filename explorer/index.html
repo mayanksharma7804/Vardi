@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Vardi Explorer: which defence entries can I apply for? (unofficial)</title>
+  <meta name="description" content="Enter your date of birth and qualifications to see defence entries you are eligible for and how many attempts you have left. Runs in your browser; nothing is sent anywhere. Unofficial.">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="viz-root">
+  <header>
+    <h1>Vardi Explorer</h1>
+    <p class="lede">Which defence entries can you apply for, and how many attempts are left?</p>
+    <p class="note">Unofficial. Not linked to any government body. Your details stay in this browser tab:
+      nothing is stored or sent anywhere.</p>
+  </header>
+
+  <p id="catalogue-status" class="banner" hidden></p>
+
+  <form id="profile" autocomplete="off" novalidate>
+    <fieldset>
+      <legend>About you</legend>
+      <label>Date of birth <input type="date" name="dob" required></label>
+      <label>Gender
+        <select name="gender" required>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
+      </label>
+      <label class="inline"><input type="checkbox" name="married"> Married</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Qualifications you already have</legend>
+      <div id="quals" class="checks"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Still studying?</legend>
+      <label>Qualification <select name="expect_q"><option value="">None</option></select></label>
+      <label>Expected completion <input type="month" name="expect_on"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Flying</legend>
+      <label>CPSS
+        <select name="cpss">
+          <option value="not_taken">Not taken</option>
+          <option value="cleared">Cleared</option>
+          <option value="failed">Not cleared</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <button type="submit">Show my entries</button>
+    <p id="form-error" class="error" role="alert"></p>
+  </form>
+
+  <section id="results" aria-live="polite" hidden>
+    <h2>Entries you look eligible for</h2>
+    <div id="buckets"></div>
+
+    <h2>Attempts left</h2>
+    <ul id="attempts" class="plain"></ul>
+    <p id="flying-total"></p>
+    <p id="cpss-note" class="note"></p>
+
+    <h2>Timeline</h2>
+    <p class="key" aria-hidden="true"><span class="key-dot filled"></span> Notified cycle
+      <span class="key-dot hollow"></span> Estimate (projected from past cycles)</p>
+    <div id="timeline" class="chart"></div>
+    <details>
+      <summary>Show the timeline as a table</summary>
+      <table id="timeline-table"><thead><tr><th>Entry</th><th>Cycle</th><th>Course starts</th><th>Apply by</th><th>Note</th></tr></thead><tbody></tbody></table>
+    </details>
+
+    <p class="note">Indicative only. Always check the official notification before applying.
+      Future cycles marked "estimate" are projected from past notifications and can change.</p>
+  </section>
+
+  <footer>
+    <p>Rules come from official notification PDFs, each cited. Data updated <span id="generated">–</span>.
+      <a href="https://github.com/mayanksharma7804/Vardi">Source code</a></p>
+  </footer>
+</main>
+</body>
+</html>

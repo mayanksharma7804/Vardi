@@ -1,0 +1,30 @@
+# Publishes explorer/ to GitHub Pages with fresh data from config/entries.yaml.
+# Manual on purpose: Pages must be enabled first (Settings → Pages → Source: GitHub Actions),
+# and on the free plan that needs a public repository.
+name: Explorer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --no-dev
+      - run: uv run vardi export --out explorer/data
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: explorer
+      - id: deployment
+        uses: actions/deploy-pages@v4
