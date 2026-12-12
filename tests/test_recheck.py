@@ -14,6 +14,7 @@ from vardi.detect.normalize import normalize_title
 from vardi.docs.recheck import queue_updates, recheck_documents, recheck_due
 from vardi.docs.store import sha256_bytes
 from vardi.fetch.client import PoliteFetcher
+from vardi.users.store import subscribe
 
 SITE = "https://afcat.cdac.in"
 NOW = datetime(2026, 12, 20, 1, 30, tzinfo=UTC)  # 07:00 IST
@@ -116,10 +117,13 @@ def test_worker_queues_update_and_moves_reminders(tmp_path):
                 return await recheck_documents(s, f, now=NOW, docs_dir=tmp_path)
 
         updates = asyncio.run(go())
-    assert queue_pdf_updates(s, Settings(), updates) == 0  # no channel configured
-    assert queue_pdf_updates(s, Settings(channel_id="@vardi"), updates, now=NOW) == 1
+    assert queue_pdf_updates(s, Settings(), updates) == 0  # no channel, no followers
+    subscribe(s, 77, "afcat")
+    s.get(Item, 1).exam_key = "afcat-2027-1"
+    assert queue_pdf_updates(s, Settings(channel_id="@vardi"), updates, now=NOW) == 2  # channel + 1 follower
     keys = s.scalars(select(Outbox.idempotency_key)).all()
-    assert any(k.startswith("item:1:pdf:") for k in keys)
+    assert any(k.startswith("item:1:pdf:") and k.endswith(":user:77") for k in keys)
+    assert any(k.startswith("item:1:pdf:") and not k.endswith(":user:77") for k in keys)
     assert any(k.startswith("reminder:@vardi:afcat-2027-1:apply_end:2027-01-06") for k in keys)
 
 

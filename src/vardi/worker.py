@@ -19,7 +19,13 @@ from sqlalchemy.orm import Session
 from vardi.catalog.entries import read_catalogue
 from vardi.config import Source, load_sources
 from vardi.db.models import utcnow
-from vardi.docs.recheck import PdfUpdate, queue_updates, recheck_documents, recheck_due
+from vardi.docs.recheck import (
+    PdfUpdate,
+    format_update,
+    queue_updates,
+    recheck_documents,
+    recheck_due,
+)
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
@@ -102,13 +108,24 @@ async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Sour
 
 def queue_pdf_updates(session: Session, settings: Settings, updates: list[PdfUpdate], *,
                       now: datetime | None = None) -> int:
-    """Channel alerts for replaced PDFs; a changed deadline moves its reminders, as a corrigendum does."""
-    if not settings.channel_id or not updates:
+    """Alerts for replaced PDFs (channel + DMs to the exam's followers); a changed deadline
+    moves its reminders, as a corrigendum does."""
+    if not updates:
         return 0
-    queued = queue_updates(session, updates, settings.channel_id)
-    keys = {u.exam_key for u in updates if u.exam_key and any(c.field in REMINDER_FIELDS for c in u.changes)}
-    for key in sorted(keys):
-        schedule_reminders(session, key, settings.channel_id, now=now)
+    queued = 0
+    if settings.channel_id:
+        queued += queue_updates(session, updates, settings.channel_id)
+    families = load_lifecycles()
+    for u in updates:
+        if u.item.exam_key:
+            text = format_update(u)
+            for uid in subscribers(session, family_of(u.item.exam_key, families).id):
+                queued += enqueue(session, key=f"item:{u.item.id}:pdf:{u.new_sha256[:16]}:user:{uid}",
+                                  chat_id=str(uid), kind="item_dm", text=text, item_id=u.item.id)
+    if settings.channel_id:
+        keys = {u.exam_key for u in updates if u.exam_key and any(c.field in REMINDER_FIELDS for c in u.changes)}
+        for key in sorted(keys):
+            schedule_reminders(session, key, settings.channel_id, now=now)
     return queued
 
 

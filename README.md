@@ -32,7 +32,7 @@ Work in progress. Built and tested (339 tests), not yet deployed. No real eligib
 - Indian date parser (day-first, Hindi months, Devanagari digits)
 - Field extraction with evidence, confidence, sanity checks and abstention
 - Exam linker (`config/exams.yaml`), versioned facts, corrigendum change detection
-- Daily re-check (06:30 IST, conditional GET, at most 40 newest) of recent notice PDFs: a file replaced at the same link becomes a "PDF updated" alert with the changed dates
+- Daily re-check (06:30 IST, conditional GET, at most 40 newest) of recent notice PDFs: a file replaced at the same link becomes a "PDF updated" alert (channel and the exam's followers) with the changed dates
 - Lifecycle timeline per exam cycle: done / expected (median of past cycles) / not public
 
 **Results and lists**
