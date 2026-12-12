@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from html import escape
@@ -9,6 +10,8 @@ from html import escape
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from vardi.catalog.entries import CatalogueFile
+from vardi.catalog.mismatch import render_catalogue_check
 from vardi.db.models import (
     FetchRun,
     Item,
@@ -56,7 +59,9 @@ def source_health(session: Session, since: datetime) -> list[SourceHealth]:
     return out
 
 
-def build_admin_summary(session: Session, now: datetime | None = None) -> str:
+def build_admin_summary(session: Session, now: datetime | None = None, *,
+                        catalogue: Callable[[], CatalogueFile] | None = None) -> str:
+    """``catalogue`` loads config/entries.yaml; its disagreements with notices are listed."""
     now = now or utcnow()
     since = now - timedelta(hours=24)
     lines = [f"🛠️ Vardi daily check · {now.astimezone(IST):%d %b %Y %H:%M} IST"]
@@ -91,10 +96,19 @@ def build_admin_summary(session: Session, now: datetime | None = None) -> str:
     users = _count(session, select(func.count()).select_from(User))
     subs = _count(session, select(func.count()).select_from(Subscription))
     lines.append(f"Users: {users}, subscriptions: {subs}")
+
+    if catalogue is not None:
+        try:
+            cat = catalogue()
+        except Exception as e:  # a broken catalogue must not stop the summary
+            lines.append(f"📚 config/entries.yaml could not be loaded: {str(e)[:200]}")
+        else:
+            lines += render_catalogue_check(session, cat)
     return "\n".join(lines)
 
 
-def queue_admin_summary(session: Session, chat_id: str, *, now: datetime | None = None) -> bool:
+def queue_admin_summary(session: Session, chat_id: str, *, now: datetime | None = None,
+                        catalogue: Callable[[], CatalogueFile] | None = None) -> bool:
     """Queue today's summary once it is past 08:00 IST. Idempotent per day."""
     now = now or utcnow()
     local = now.astimezone(IST)
@@ -103,5 +117,5 @@ def queue_admin_summary(session: Session, chat_id: str, *, now: datetime | None 
     key = f"admin-daily:{local.date().isoformat()}:{chat_id}"
     if session.scalar(select(Outbox.id).where(Outbox.idempotency_key == key)) is not None:
         return False  # skip building the text again on every tick
-    text = escape(build_admin_summary(session, now), quote=False)  # outbox uses parse_mode=HTML
+    text = escape(build_admin_summary(session, now, catalogue=catalogue), quote=False)  # outbox uses parse_mode=HTML
     return enqueue(session, key=key, chat_id=chat_id, kind="admin", text=text)

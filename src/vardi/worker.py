@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy.orm import Session
 
+from vardi.catalog.entries import read_catalogue
 from vardi.config import Source, load_sources
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
@@ -124,7 +125,8 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
             if settings.channel_id and queue_sitrep(session, settings.channel_id,
                                                     exclude_sources=NO_ALERT_SOURCES):
                 session.commit()
-            if settings.admin_chat_id and queue_admin_summary(session, settings.admin_chat_id):
+            if settings.admin_chat_id and queue_admin_summary(session, settings.admin_chat_id,
+                                                       catalogue=read_catalogue):
                 session.commit()
             if not due and telegram is not None:
                 await drain(session, telegram)  # due retries, reminders and the SitRep

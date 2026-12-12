@@ -70,6 +70,9 @@ class EntrySpec(BaseModel):
 class CycleSpec(BaseModel):
     entry: str
     label: str
+    # The exam cycle this is, as Vardi's linker names it (e.g. "afcat-2027-1"), so the
+    # admin is told when a notification disagrees with these dates.
+    exam_key: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]*$")
     dob_min: date
     dob_max: date
     course_start: date

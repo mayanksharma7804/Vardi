@@ -27,6 +27,8 @@
 # cycles:
 #   - entry: example-flying
 #     label: "Example 01/2027"
+#     exam_key: example-2027-1        # optional: Vardi's key for this cycle (see `vardi timeline`);
+#                                     # the admin is told if the notification disagrees
 #     dob_min: 2003-01-02             # born not earlier than
 #     dob_max: 2007-01-01             # born not later than
 #     course_start: 2028-01-01
