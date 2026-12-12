@@ -1,5 +1,8 @@
 """Latency: how fast alerts go out, and who was first compared with other channels.
 
+* Detection latency: the PDF's HTTP ``Last-Modified`` (≈ when it was uploaded) to the
+  item's ``first_seen_at``. Gaps over a week, or negative ones, mean the header is not
+  an upload time (an old file re-linked, a server clock) and are left out.
 * Pipeline latency: an item's ``first_seen_at`` to its channel alert's ``sent_at``.
 * Competitive latency: another channel's post time (logged by hand with
   ``vardi competitor``) minus our channel alert's ``sent_at``. Positive = Vardi was first.
@@ -9,12 +12,13 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from vardi.db.models import CompetitorPost, Item, Outbox
+from vardi.db.models import CompetitorPost, Document, Item, Outbox
 from vardi.eval.metrics import md_table, pct
 
 
@@ -50,6 +54,31 @@ def pipeline_latency(session: Session) -> list[float]:
         return []
     items = session.execute(select(Item.id, Item.first_seen_at).where(Item.id.in_(sends))).all()
     return [max(0.0, (sends[i] - _utc(seen)).total_seconds()) for i, seen in items]
+
+
+MAX_DETECTION = timedelta(days=7)
+
+
+def detection_latency(session: Session) -> tuple[list[float], int]:
+    """Seconds from upload (Last-Modified) to first seen, and how many were left out."""
+    rows = session.execute(
+        select(Item.first_seen_at, Document.http_last_modified)
+        .join(Document, Document.sha256 == Item.document_sha256)
+        .where(Item.is_baseline.is_(False), Document.http_last_modified.is_not(None))
+    ).all()
+    out, skipped = [], 0
+    for seen, header in rows:
+        try:
+            uploaded = _utc(parsedate_to_datetime(header))
+        except (TypeError, ValueError):
+            skipped += 1
+            continue
+        gap = _utc(seen) - uploaded
+        if timedelta(0) <= gap <= MAX_DETECTION:
+            out.append(gap.total_seconds())
+        else:
+            skipped += 1
+    return out, skipped
 
 
 def log_competitor(session: Session, channel: str, item_id: int, posted_at: datetime,
@@ -92,6 +121,12 @@ def _dur(seconds: float) -> str:
 
 def render_latency(session: Session) -> str:
     lines = ["### Latency"]
+    det, skipped = detection_latency(session)
+    if det:
+        lines += ["", md_table(["Notices", "p50", "p95", "Max"],
+                               [[len(det), _dur(percentile(det, 50)), _dur(percentile(det, 95)), _dur(max(det))]])]
+        lines.append("(PDF uploaded, per its HTTP Last-Modified → first seen by Vardi"
+                     + (f"; {skipped} left out as not an upload time)" if skipped else ")"))
     lat = pipeline_latency(session)
     if lat:
         lines += ["", md_table(["Alerts sent", "p50", "p95", "Max"],

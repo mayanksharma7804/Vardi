@@ -5,9 +5,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from vardi.cli import main
-from vardi.db.models import CompetitorPost, Item, Outbox, SourceState, init_db, make_engine
+from vardi.db.models import (
+    CompetitorPost,
+    Document,
+    Item,
+    Outbox,
+    SourceState,
+    init_db,
+    make_engine,
+)
 from vardi.eval.latency import (
     competitor_leads,
+    detection_latency,
     log_competitor,
     median,
     percentile,
@@ -107,3 +116,25 @@ def test_cli_competitor_and_latency(tmp_path, capsys):
     s = init_db(make_engine(db))()
     [post] = s.query(CompetitorPost).all()
     assert post.posted_at.replace(tzinfo=UTC) == datetime(2026, 12, 13, 9, 45, tzinfo=IST)
+
+
+def test_detection_latency_from_last_modified():
+    s = _session()
+    cases = {
+        1: "Sun, 13 Dec 2026 03:50:00 GMT",  # 10 min before first seen
+        2: "Sun, 13 Dec 2026 03:00:00 GMT",  # 1 h before
+        3: "Mon, 01 Jan 2024 00:00:00 GMT",  # old file re-linked: left out
+        4: "Sun, 13 Dec 2026 05:00:00 GMT",  # after first seen (clock skew): left out
+        5: "not a date",
+    }
+    for iid, header in cases.items():
+        sha = f"{iid:064d}"
+        s.add(Document(sha256=sha, url=f"https://x/{iid}.pdf", size=1, http_last_modified=header))
+        _item(s, iid, T0, None)
+        s.get(Item, iid).document_sha256 = sha
+    _item(s, 6, T0, None)  # no document
+    s.flush()
+    lat, skipped = detection_latency(s)
+    assert sorted(lat) == [600.0, 3600.0] and skipped == 3
+    assert "| 2 | 10.0 min | 60.0 min | 60.0 min |" in render_latency(s)
+    assert "3 left out as not an upload time" in render_latency(s)
