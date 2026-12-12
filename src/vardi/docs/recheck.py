@@ -32,6 +32,7 @@ from vardi.notify.reminders import IST
 log = logging.getLogger("vardi.recheck")
 
 RECHECK_DAYS = 60
+MAX_RECHECKS = 40  # per day, newest first: the check runs inside the worker loop
 RECHECK_TYPES = (DocType.NOTIFICATION.value, DocType.CORRIGENDUM.value)
 RECHECK_AT = time(6, 30)  # IST, once a day
 FOOTER = "⚠️ Vardi is unofficial. Always verify with the official PDF."
@@ -47,13 +48,14 @@ class PdfUpdate:
 
 
 async def recheck_documents(session: Session, fetcher: PoliteFetcher, *, now: datetime | None = None,
-                            days: int = RECHECK_DAYS, docs_dir: Path | None = None) -> list[PdfUpdate]:
+                            days: int = RECHECK_DAYS, docs_dir: Path | None = None,
+                            limit: int = MAX_RECHECKS) -> list[PdfUpdate]:
     now = now or utcnow()
     docs_dir = docs_dir or docstore.DOCS_DIR
     items = session.scalars(select(Item).where(
         Item.document_sha256.is_not(None), Item.url.is_not(None), Item.is_baseline.is_(False),
         Item.type.in_(RECHECK_TYPES), Item.first_seen_at >= now - timedelta(days=days),
-    ).order_by(Item.id)).all()
+    ).order_by(Item.first_seen_at.desc(), Item.id.desc()).limit(limit)).all()
     updates = []
     for item in items:
         doc = session.get(Document, item.document_sha256)

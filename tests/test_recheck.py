@@ -121,3 +121,17 @@ def test_worker_queues_update_and_moves_reminders(tmp_path):
     keys = s.scalars(select(Outbox.idempotency_key)).all()
     assert any(k.startswith("item:1:pdf:") for k in keys)
     assert any(k.startswith("reminder:@vardi:afcat-2027-1:apply_end:2027-01-06") for k in keys)
+
+
+def test_recheck_limit_takes_newest_first(tmp_path):
+    s = _setup()
+    with respx.mock:
+        respx.get(f"{SITE}/robots.txt").respond(404)
+        route = respx.get(url__startswith=SITE).respond(304)
+
+        async def go():
+            async with PoliteFetcher(sleep=_nosleep, min_gap_s=0) as f:
+                return await recheck_documents(s, f, now=NOW, docs_dir=tmp_path, limit=1)
+
+        assert asyncio.run(go()) == []
+    assert route.call_count == 1 and route.calls[0].request.url.path == "/broken.pdf"  # item 5: newest id, same day
