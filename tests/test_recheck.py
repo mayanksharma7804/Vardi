@@ -68,7 +68,7 @@ def test_recheck_finds_replaced_pdf_and_alerts(tmp_path):
     assert replaced.calls[0].request.headers["if-modified-since"] == LM
     assert old.call_count == 0 and admit.call_count == 0
     [u] = updates
-    assert u.item.id == 1 and u.new_sha256 == sha256_bytes(NEW)
+    assert u.item.id == 1 and u.new_sha256 == sha256_bytes(NEW) and u.exam_key == "afcat-2027-1"
     assert s.get(Item, 1).document_sha256 == sha256_bytes(NEW)
     assert s.get(Item, 2).document_sha256 == sha256_bytes(OLD)
     assert s.get(Document, sha256_bytes(NEW)) is not None and (tmp_path / f"{sha256_bytes(NEW)}.pdf").exists()
@@ -99,3 +99,25 @@ def test_unreachable_site_is_skipped(tmp_path):
                 return await recheck_documents(s, f, now=NOW, docs_dir=tmp_path)
 
         assert asyncio.run(go()) == []
+
+
+def test_worker_queues_update_and_moves_reminders(tmp_path):
+    from vardi.settings import Settings
+    from vardi.worker import queue_pdf_updates
+
+    s = _setup()
+    with respx.mock:
+        respx.get(f"{SITE}/robots.txt").respond(404)
+        respx.get(f"{SITE}/n.pdf").respond(200, content=NEW)
+        respx.get(url__startswith=SITE).respond(304)
+
+        async def go():
+            async with PoliteFetcher(sleep=_nosleep, min_gap_s=0) as f:
+                return await recheck_documents(s, f, now=NOW, docs_dir=tmp_path)
+
+        updates = asyncio.run(go())
+    assert queue_pdf_updates(s, Settings(), updates) == 0  # no channel configured
+    assert queue_pdf_updates(s, Settings(channel_id="@vardi"), updates, now=NOW) == 1
+    keys = s.scalars(select(Outbox.idempotency_key)).all()
+    assert any(k.startswith("item:1:pdf:") for k in keys)
+    assert any(k.startswith("reminder:@vardi:afcat-2027-1:apply_end:2027-01-06") for k in keys)

@@ -10,6 +10,7 @@ import asyncio
 import logging
 import random
 import time
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from vardi.catalog.entries import read_catalogue
 from vardi.config import Source, load_sources
 from vardi.db.models import utcnow
-from vardi.docs.recheck import queue_updates, recheck_documents, recheck_due
+from vardi.docs.recheck import PdfUpdate, queue_updates, recheck_documents, recheck_due
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
@@ -99,6 +100,18 @@ async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Sour
     return list(results)
 
 
+def queue_pdf_updates(session: Session, settings: Settings, updates: list[PdfUpdate], *,
+                      now: datetime | None = None) -> int:
+    """Channel alerts for replaced PDFs; a changed deadline moves its reminders, as a corrigendum does."""
+    if not settings.channel_id or not updates:
+        return 0
+    queued = queue_updates(session, updates, settings.channel_id)
+    keys = {u.exam_key for u in updates if u.exam_key and any(c.field in REMINDER_FIELDS for c in u.changes)}
+    for key in sorted(keys):
+        schedule_reminders(session, key, settings.channel_id, now=now)
+    return queued
+
+
 async def ping_healthcheck(url: str) -> None:
     if not url:
         return
@@ -119,8 +132,7 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
             if recheck_due(utcnow(), last_recheck):
                 last_recheck = utcnow().astimezone(IST).date()
                 updates = await recheck_documents(session, fetcher)
-                if updates and settings.channel_id:
-                    queue_updates(session, updates, settings.channel_id)
+                queue_pdf_updates(session, settings, updates)
                 session.commit()
                 log.info("PDF re-check: %d changed", len(updates))
             now = time.monotonic()

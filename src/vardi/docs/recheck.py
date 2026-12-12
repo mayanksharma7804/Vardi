@@ -43,6 +43,7 @@ class PdfUpdate:
     old_sha256: str
     new_sha256: str
     changes: list[Change] = field(default_factory=list)
+    exam_key: str | None = None  # cycle key when facts were re-extracted
 
 
 async def recheck_documents(session: Session, fetcher: PoliteFetcher, *, now: datetime | None = None,
@@ -76,10 +77,11 @@ async def recheck_documents(session: Session, fetcher: PoliteFetcher, *, now: da
                                  http_last_modified=stored.last_modified))
         changes: list[Change] = []
         lk = link(item.title_norm)
-        if lk is not None and lk.cycle:
-            changes = record_facts(session, lk.key, extract_fields(text.texts()),
+        key = lk.key if lk is not None and lk.cycle else None
+        if key:
+            changes = record_facts(session, key, extract_fields(text.texts()),
                                    document_sha256=stored.sha256, item_id=item.id)
-        updates.append(PdfUpdate(item, item.document_sha256, stored.sha256, changes))
+        updates.append(PdfUpdate(item, item.document_sha256, stored.sha256, changes, key))
         item.document_sha256 = stored.sha256
         session.flush()
     return updates
