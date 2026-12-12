@@ -8,6 +8,42 @@ Vardi watches only official recruitment websites (UPSC, AFCAT, Join Indian Army,
 
 See [PLAN.md](PLAN.md) for the full design and roadmap.
 
+## How it works
+
+```mermaid
+flowchart TD
+    S[Official sites<br/>UPSC, AFCAT, Army, Navy, ...] -->|polite fetch:<br/>robots.txt, 1 req/host, conditional GET| P[Parse + diff<br/>baseline mode]
+    P --> C[Classify title<br/>EN + HI rules]
+    C --> D[PDF: SHA-256, text, OCR if scanned]
+    D --> F[Fields with evidence<br/>abstain when unsure]
+    D --> L[List rows<br/>count check, DOB dropped]
+    F --> V[Versioned facts<br/>corrigendum diffs]
+    V --> O[(Outbox<br/>idempotent)]
+    L --> O
+    O --> CH[Telegram channel]
+    O --> DM[Bot DMs, reminders]
+    V --> ICS[ICS calendar feed]
+    CAT[config/entries.yaml<br/>cited rules] --> E[Eligibility + attempts]
+    E --> BOT[Bot /eligible /attempts]
+    E --> X[Explorer on GitHub Pages<br/>runs in the browser]
+```
+
+Three processes share one SQLite file (WAL): `vardi worker` (watch, extract, send),
+`vardi bot` (long polling, private chats only) and `vardi api` (calendar feeds). Nothing
+listens on a public port except the optional calendar feed behind Caddy.
+
+## Limitations
+
+- **Unofficial.** Vardi can be wrong or late. Every alert links the official PDF; that PDF is the truth.
+- **Abstains instead of guessing.** A date is shown only with high confidence and a page reference, so some alerts carry fewer details than the PDF has.
+- **Eligibility and attempts are indicative.** They come from hand-cited rules; future cycles are projections marked "estimate". Physical and medical standards are not checked.
+- **Lists can be partly read.** When the parsed row count does not match the stated total, the list is marked partial and `/find` says so. "Not found" never means "not selected".
+- **Some entries publish nothing publicly** (for example joining letters sent by email); Vardi says so instead of tracking them.
+- **Scanned PDFs** need Tesseract on the server; low-confidence OCR pages are not used for dates.
+- **Sites change.** A layout change can break a parser until it is fixed; the admin is alerted when a source looks degraded.
+- **CPSS one-attempt rule** is taken from coaching sources and still needs an official citation.
+- **Calendar apps refresh subscribed feeds slowly** (often hours); Telegram reminders are the reliable channel.
+
 ## Status
 
 Work in progress. Built and tested (351 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
