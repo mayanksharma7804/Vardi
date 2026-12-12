@@ -79,3 +79,12 @@ def test_queue_only_after_9pm_ist_and_once_per_day():
     assert not queue_sitrep(s, "@ch", now=datetime(2026, 12, 13, 16, 0, tzinfo=UTC))
     msg = s.scalars(select(Outbox)).one()
     assert msg.idempotency_key == "sitrep:2026-12-13:@ch" and msg.kind == "sitrep"
+
+
+def test_queued_sitrep_is_html_safe():
+    s = _session()
+    _item(s, "Results & Merit <List> for SSC", "final_result", datetime(2026, 12, 13, 6, 0, tzinfo=UTC))
+    s.flush()
+    assert queue_sitrep(s, "@ch", now=datetime(2026, 12, 13, 16, 0, tzinfo=UTC))
+    text = s.scalars(select(Outbox)).one().text
+    assert "Results &amp; Merit &lt;List&gt;" in text

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from html import escape
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -111,6 +112,7 @@ def notify_watchers(session: Session, item: Item, rl: ResultList, res: ListResul
         if item.url:
             text += f"\nOfficial PDF: {item.url}"
         text += "\n" + FOOTER
+        # outbox messages are sent with parse_mode=HTML; names can contain & or <
         queued += enqueue(session, key=f"roll:{item.id}:{uid}", chat_id=str(uid), kind="roll",
-                          text=text, item_id=item.id)
+                          text=escape(text, quote=False), item_id=item.id)
     return queued

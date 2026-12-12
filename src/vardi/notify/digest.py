@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Collection
 from datetime import UTC, date, datetime, time, timedelta
+from html import escape
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -90,5 +91,6 @@ def queue_sitrep(session: Session, chat_id: str, *, now: datetime | None = None,
     text = build_sitrep(session, local.date(), exclude_sources=exclude_sources)
     if text is None:
         return False
+    # outbox messages are sent with parse_mode=HTML; titles can contain & or <
     return enqueue(session, key=f"sitrep:{local.date().isoformat()}:{chat_id}", chat_id=chat_id,
-                   kind="sitrep", text=text)
+                   kind="sitrep", text=escape(text, quote=False))

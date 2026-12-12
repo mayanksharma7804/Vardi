@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, date, datetime, time, timedelta, timezone
+from html import escape
 from typing import NamedTuple
 
 from sqlalchemy import delete, select
@@ -58,8 +59,10 @@ def schedule_reminders(session: Session, exam_key: str, chat_id: str, *,
                     continue  # never send a "3 days left" message late
                 key = f"{prefix}{on.isoformat()}:T-{n}"
                 wanted.add(key)
+                # outbox messages are sent with parse_mode=HTML
                 if enqueue(session, key=key, chat_id=chat_id, kind="reminder",
-                           text=reminder_text(exam_key, field, on, n), send_at=send_at):
+                           text=escape(reminder_text(exam_key, field, on, n), quote=False),
+                           send_at=send_at):
                     queued += 1
         stale = session.scalars(
             select(Outbox.id).where(Outbox.idempotency_key.startswith(prefix, autoescape=True),
