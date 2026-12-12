@@ -19,6 +19,7 @@ from vardi.config import Source, load_sources
 from vardi.docs.store import DOCS_DIR
 from vardi.enrich import Enrichment, enrich_item
 from vardi.fetch.client import PoliteFetcher
+from vardi.notify.digest import queue_sitrep
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
 from vardi.notify.reminders import REMINDER_FIELDS, schedule_reminders
@@ -106,6 +107,9 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
                 for r in results:
                     log.info("%s %s new=%d", r.source_id, r.status, len(r.new_items))
                 await ping_healthcheck(settings.healthcheck_url)
-            elif telegram is not None:
-                await drain(session, telegram)  # retries due
+            if settings.channel_id and queue_sitrep(session, settings.channel_id,
+                                                    exclude_sources=NO_ALERT_SOURCES):
+                session.commit()
+            if not due and telegram is not None:
+                await drain(session, telegram)  # due retries, reminders and the SitRep
             await asyncio.sleep(tick_s)
