@@ -260,3 +260,18 @@ class ListRow(Base):
     name: Mapped[str] = mapped_column(String(128))
     numbers: Mapped[str] = mapped_column(Text, default="[]")  # JSON: marks / ranks as printed
     page: Mapped[int] = mapped_column(Integer)
+
+
+class CompetitorPost(Base):
+    """When another alert channel posted the same notice: logged by hand, to measure
+    who was first. Only the channel handle and time are kept, never the post text."""
+
+    __tablename__ = "competitor_posts"
+    __table_args__ = (UniqueConstraint("channel", "item_id", name="uq_competitor_channel_item"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel: Mapped[str] = mapped_column(String(64))
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
+    posted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

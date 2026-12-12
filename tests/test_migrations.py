@@ -45,3 +45,15 @@ def test_migrate_command(tmp_path, capsys):
     db = tmp_path / "cli.db"
     assert main(["migrate", "--db", str(db)]) == 0
     assert f"revision {head_revision(make_engine(db))}" in capsys.readouterr().out
+
+
+def test_database_at_0001_upgrades_to_head(tmp_path):
+    from vardi.db.migrate import migrate, upgrade
+
+    engine = make_engine(tmp_path / "v1.db")
+    upgrade(engine, "0001")
+    assert "competitor_posts" not in inspect(engine).get_table_names()
+    with pytest.raises(SchemaOutdated):
+        init_db(engine)
+    assert migrate(engine) == head_revision(engine)
+    assert "competitor_posts" in inspect(engine).get_table_names()

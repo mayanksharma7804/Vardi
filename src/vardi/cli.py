@@ -6,6 +6,9 @@
     vardi run --once [--source <id>]      one watcher cycle (stores items; baseline first)
     vardi status                          per-source health from the database
     vardi worker                          run forever: watch sources, send alerts (VM only)
+    vardi eval [titles|fields|lists|projection|all]   accuracy report from eval/labels
+    vardi latency                         alert latency, lead/lag vs other channels
+    vardi competitor <@ch> <item> "<time>"  log another channel's post time (IST)
 """
 
 from __future__ import annotations
@@ -230,6 +233,38 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_latency(args) -> int:
+    from vardi.db.models import init_db, make_engine
+    from vardi.eval.latency import render_latency
+
+    session = init_db(make_engine(args.db))()
+    _print(render_latency(session))
+    return 0
+
+
+def cmd_competitor(args) -> int:
+    from datetime import datetime
+
+    from vardi.db.models import init_db, make_engine
+    from vardi.eval.latency import log_competitor
+    from vardi.notify.reminders import IST
+
+    try:
+        posted = datetime.strptime(args.posted_at, "%Y-%m-%d %H:%M").replace(tzinfo=IST)
+    except ValueError:
+        _print('time must look like "2027-01-05 10:32" (IST, as Telegram shows it)')
+        return 2
+    session = init_db(make_engine(args.db))()
+    try:
+        log_competitor(session, args.channel, args.item_id, posted, args.note)
+    except ValueError as e:
+        _print(str(e))
+        return 2
+    session.commit()
+    _print(f"logged {args.channel} for item {args.item_id} at {posted:%d %b %Y %H:%M} IST")
+    return 0
+
+
 def cmd_eval(args) -> int:
     from vardi.eval.run import run_eval
 
@@ -301,6 +336,16 @@ def main(argv: list[str] | None = None) -> int:
     evp.add_argument("--catalogue", help="for the projection backtest; default: config/entries.yaml")
     evp.add_argument("-o", "--out", help="write the markdown report here, e.g. eval/reports/2027-01.md")
     evp.set_defaults(func=cmd_eval)
+    lp = sub.add_parser("latency", help="alert latency and lead/lag against other channels")
+    lp.add_argument("--db")
+    lp.set_defaults(func=cmd_latency)
+    cop = sub.add_parser("competitor", help="log when another channel posted a notice (for latency)")
+    cop.add_argument("channel", help="e.g. @somechannel")
+    cop.add_argument("item_id", type=int, help="Vardi item id (shown as /doc <id> in alerts)")
+    cop.add_argument("posted_at", help='"YYYY-MM-DD HH:MM" in IST')
+    cop.add_argument("--note")
+    cop.add_argument("--db")
+    cop.set_defaults(func=cmd_competitor)
     wp = sub.add_parser("worker")
     wp.add_argument("--db")
     wp.set_defaults(func=cmd_worker)
