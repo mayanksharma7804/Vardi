@@ -486,7 +486,7 @@ live early matters because latency and accuracy data only start once the watcher
 - Reminders (T-7/T-3/T-1), SitRep, ICS builder, `/check`
 - Telegram bot (long polling, private chats only), CLI, systemd units, CI
 
-**Phase 2: finish the backend**
+**Phase 2: finish the backend** ✅ done
 1. HTTP API (FastAPI, port 8010): private calendar feed per user (`/calendar`, `/resetcalendar`), JSON export of entries and cycles for the explorer
 2. `/doc`: send a stored PDF by Telegram `file_id` (upload once, reuse)
 3. Funnel and cut-off stats from marks lists (aggregate only)
