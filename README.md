@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (334 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (337 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -32,6 +32,7 @@ Work in progress. Built and tested (334 tests), not yet deployed. No real eligib
 - Indian date parser (day-first, Hindi months, Devanagari digits)
 - Field extraction with evidence, confidence, sanity checks and abstention
 - Exam linker (`config/exams.yaml`), versioned facts, corrigendum change detection
+- Daily re-check (06:30 IST, conditional GET) of recent notice PDFs: a file replaced at the same link becomes a "PDF updated" alert with the changed dates
 - Lifecycle timeline per exam cycle: done / expected (median of past cycles) / not public
 
 **Results and lists**

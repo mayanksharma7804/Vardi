@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from vardi.catalog.entries import read_catalogue
 from vardi.config import Source, load_sources
+from vardi.db.models import utcnow
+from vardi.docs.recheck import queue_updates, recheck_documents, recheck_due
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
@@ -25,7 +27,7 @@ from vardi.notify.admin import queue_admin_summary
 from vardi.notify.digest import queue_sitrep
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
-from vardi.notify.reminders import REMINDER_FIELDS, schedule_reminders
+from vardi.notify.reminders import IST, REMINDER_FIELDS, schedule_reminders
 from vardi.notify.telegram import TelegramClient
 from vardi.pipeline import CycleResult, run_source_once
 from vardi.settings import Settings
@@ -111,8 +113,16 @@ async def run_forever(session: Session, settings: Settings, *, tick_s: float = 3
     sources = [s for s in load_sources() if s.enabled]
     next_due = {s.id: time.monotonic() + random.uniform(0, 60) for s in sources}
     telegram = TelegramClient(settings.bot_token) if settings.telegram_enabled else None
+    last_recheck = None  # IST date of the last PDF re-check
     async with PoliteFetcher() as fetcher:
         while True:
+            if recheck_due(utcnow(), last_recheck):
+                last_recheck = utcnow().astimezone(IST).date()
+                updates = await recheck_documents(session, fetcher)
+                if updates and settings.channel_id:
+                    queue_updates(session, updates, settings.channel_id)
+                session.commit()
+                log.info("PDF re-check: %d changed", len(updates))
             now = time.monotonic()
             due = [s for s in sources if next_due[s.id] <= now]
             if due:

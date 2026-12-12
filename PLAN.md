@@ -493,7 +493,7 @@ live early matters because latency and accuracy data only start once the watcher
 4. Admin daily summary (per-source health, list count-check failures)
 5. Alembic migrations, before the first deploy
 6. Fake-site integration test on port 8011 (PLAN §14.2)
-7. Added later: nightly integrity-checked backups (`vardi backup` + timer), Tesseract OCR for scanned pages (`VARDI_OCR=1`, low-confidence pages abstain), catalogue-vs-notice mismatch and "notified but not in the catalogue" lines in the admin summary, anonymous usage counters (`vardi usage`), `/privacy`, Telegram command menu, `/check` text match against recent official notices and SHA-256 check of a forwarded PDF, 24 h alert latency in the admin summary, `vardi doctor` pre-flight checks
+7. Added later: nightly integrity-checked backups (`vardi backup` + timer), Tesseract OCR for scanned pages (`VARDI_OCR=1`, low-confidence pages abstain), catalogue-vs-notice mismatch and "notified but not in the catalogue" lines in the admin summary, anonymous usage counters (`vardi usage`), `/privacy`, Telegram command menu, `/check` text match against recent official notices and SHA-256 check of a forwarded PDF, 24 h alert latency in the admin summary, `vardi doctor` pre-flight checks, daily re-check of recent PDFs for silent replacement (§5.1)
 
 **Phase 3: explorer** ✅ code done (publishing waits for Pages to be enabled)
 - GitHub Pages site (vanilla JS) reading `entries.json` and `cycles.json`; eligibility buckets and the attempts timeline, computed in the browser
