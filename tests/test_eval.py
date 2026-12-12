@@ -7,6 +7,7 @@ import pytest
 from pdfgen import make_pdf
 
 from vardi.eval.fields import LabelledDoc, baseline_extract, evaluate_fields, load_field_labels
+from vardi.eval.lists import GoldRow, LabelledList, evaluate_lists, load_list_labels
 from vardi.eval.metrics import accuracy, macro_f1, md_table, pct, per_class
 from vardi.eval.titles import baseline, evaluate_titles, load_titles
 
@@ -154,3 +155,65 @@ def test_load_field_labels_rejects_bad_labels(tmp_path, spec, msg):
     _label(tmp_path, "bad", spec)
     with pytest.raises(ValueError, match=msg):
         load_field_labels(tmp_path, docs_dir=tmp_path)
+
+
+# --- lists ------------------------------------------------------------------
+
+LIST = [
+    "Merit list for courses commencing Jun 2026 (test document) - 5 candidates",
+    "S.No  Roll No   Name                 Written  SSB  Total",
+    "1  0801234  TEST CANDIDATE ONE        201  250  451",
+    "2  0801299  TEST CANDIDATE TWO        198  249  447",
+    "3. 0805551  A. B. SAMPLE              190  240  430",
+    "4  0807777  D'SOUZA TEST-NAME         188  239  427",
+    "5  0809999  LAST ROW PERSON           180  238  418",
+]
+LIST_GOLD = [GoldRow("0801234", "TEST CANDIDATE ONE", 1), GoldRow("0801299", "TEST CANDIDATE TWO", 1),
+             GoldRow("0805551", "A B Sample", 1), GoldRow("0807777", "D'SOUZA TEST-NAME", 1),
+             GoldRow("0809999", "LAST ROW PERSON", 1)]
+
+
+def test_list_eval_perfect_and_partial():
+    lost_row = [LIST[0], *LIST[2:-1]]  # the last row is lost; the heading still says 5
+    no_total = ["List (no count stated)", *LIST[2:4], "3  0800001  NOT IN LABELS  100  100  200"]
+    r = evaluate_lists([
+        LabelledList("ok", ["\n".join(LIST)], LIST_GOLD),
+        LabelledList("lost", ["\n".join(lost_row)], LIST_GOLD),
+        LabelledList("extra", ["\n".join(no_total)], LIST_GOLD[:2]),
+    ])
+    ok, lost, extra = r.lists
+    assert (ok.precision, ok.recall, ok.names_exact, ok.names_checked, ok.count_check) == (1.0, 1.0, 5, 5, "pass")
+    assert (lost.recall, lost.count_check, lost.missed) == (0.8, "fail", ["0809999"])
+    assert (extra.precision, extra.count_check, extra.extra) == (2 / 3, "no total", ["0800001"])
+    md = r.markdown()
+    assert "3 lists" in md and "Count check passed on 1/2 lists" in md
+    assert "on those, precision 100.0%, recall 100.0%" in md
+    assert "lost: missed ['0809999']" in md
+
+
+def test_list_eval_wrong_name_and_labelled_pages():
+    page2 = "\n".join(["6  0811111  OTHER PAGE ROW  170  230  400"])
+    gold = [*LIST_GOLD[:4], GoldRow("0809999", "SOMEONE ELSE", 1)]
+    s = evaluate_lists([LabelledList("p1", ["\n".join(LIST), page2], gold, labelled_pages={1})]).lists[0]
+    assert (s.predicted, s.matched, s.names_exact, s.names_checked) == (5, 5, 4, 5)
+
+
+def test_load_list_labels(tmp_path):
+    (tmp_path / "m.pdf").write_bytes(make_pdf([LIST]))
+    (tmp_path / "m.json").write_text(json.dumps({"pdf": "m.pdf", "pages": [1]}), encoding="utf-8")
+    (tmp_path / "m.csv").write_text("roll,name,page\n0801234,TEST CANDIDATE ONE,1\n0801299,,\n,,\n",
+                                    encoding="utf-8")
+    [item] = load_list_labels(tmp_path)
+    assert item.gold == [GoldRow("0801234", "TEST CANDIDATE ONE", 1), GoldRow("0801299", None, None)]
+    assert item.labelled_pages == {1}
+    s = evaluate_lists([item]).lists[0]
+    assert (s.matched, s.names_checked, s.names_exact, s.count_check) == (2, 1, 1, "pass")
+
+
+def test_load_list_labels_errors(tmp_path):
+    (tmp_path / "m.json").write_text(json.dumps({"pdf": "m.pdf"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing m.csv"):
+        load_list_labels(tmp_path)
+    (tmp_path / "m.csv").write_text("roll_no,name\n1,A\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="'roll' column"):
+        load_list_labels(tmp_path)
