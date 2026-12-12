@@ -94,3 +94,53 @@ def test_watcher_flow(tmp_path):
     unsent = s.scalars(select(Outbox.idempotency_key).where(
         Outbox.kind == "reminder", Outbox.sent_at.is_(None))).all()
     assert not [k for k in unsent if "2026-12-30" in k]
+
+
+MERIT_ROW = ('<tr><td>9</td><td><a href="/docs/afcat-01-2027-merit.pdf">'
+             "AFCAT 01/2027 Merit List for courses commencing Jan 2028</a></td><td>10.12.2026</td></tr>")
+MERIT_PDF = make_pdf([[
+    "AFCAT 01/2027 merit list (test document) - 2 candidates",
+    "S.No  Roll No   Name                 Total",
+    "1  2701234  TEST CANDIDATE ONE   451",
+    "2  2705551  A. B. SAMPLE         430",
+]])
+
+
+def test_merit_list_reaches_channel_subscriber_and_roll_watcher(tmp_path):
+    from vardi.lists.store import find_everywhere
+    from vardi.users.store import subscribe, watch_roll
+
+    s = init_db(make_engine(":memory:"))()
+    settings = Settings(bot_token="TEST:TOKEN", channel_id="@VardiTest")
+    subscribe(s, 77, "afcat")
+    watch_roll(s, 77, "afcat-2027-1", "2705551")
+    s.commit()
+
+    with respx.mock:
+        respx.get(f"{SITE}/robots.txt").respond(404)
+        page = respx.get(SRC.url)
+        respx.get(f"{SITE}/docs/afcat-01-2027-merit.pdf").respond(200, content=MERIT_PDF)
+        sent = respx.post(TG).respond(200, json={"ok": True, "result": {}})
+
+        async def go():
+            tg = TelegramClient("TEST:TOKEN")
+            try:
+                async with PoliteFetcher(sleep=_nosleep, min_gap_s=0) as f:
+                    await run_cycle(s, f, [SRC], settings, tg, docs_dir=tmp_path)
+            finally:
+                await tg.aclose()
+
+        page.mock(return_value=httpx.Response(200, text=FIXTURE))
+        asyncio.run(go())  # baseline
+        page.mock(return_value=httpx.Response(200, text=FIXTURE.replace("</table>", MERIT_ROW + "</table>")))
+        asyncio.run(go())
+
+    by_chat = {}
+    for call in sent.calls:
+        body = json.loads(call.request.content)
+        by_chat.setdefault(str(body["chat_id"]), []).append(body["text"])
+    assert len(by_chat["@VardiTest"]) == 1 and "MERIT LIST" in by_chat["@VardiTest"][0]
+    dms = by_chat["77"]
+    assert len(dms) == 2  # the alert (subscriber) and the roll-number match
+    assert any(t.startswith("🎉 Roll no 2705551 is in the merit list") for t in dms)
+    assert [h.name for h in find_everywhere(s, "2701234")] == ["TEST CANDIDATE ONE"]

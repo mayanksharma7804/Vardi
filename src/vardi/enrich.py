@@ -1,4 +1,7 @@
-"""Enrich a new item: link it to an exam, read its PDF, extract fields, record facts."""
+"""Enrich a new item: link it to an exam, read its PDF, extract fields, record facts.
+
+Result/merit lists are also parsed into rows and stored for /find and /myroll.
+"""
 
 from __future__ import annotations
 
@@ -9,13 +12,15 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from vardi.db.models import Document, Item
+from vardi.db.models import Document, Item, ResultList
 from vardi.docs.store import DOCS_DIR, StoredDoc, download_pdf
 from vardi.docs.text import extract_text
 from vardi.exams.facts import Change, record_facts
 from vardi.exams.linker import link
 from vardi.extract.fields import ExtractionResult, extract_fields
 from vardi.fetch.client import FetchError, PoliteFetcher
+from vardi.lists.rows import ListResult, extract_rows
+from vardi.lists.store import LIST_KINDS, save_list
 
 log = logging.getLogger("vardi.enrich")
 _PDF_URL = re.compile(r"(?i)\.pdf(\?|$)")
@@ -27,6 +32,8 @@ class Enrichment:
     doc: StoredDoc | None = None
     result: ExtractionResult | None = None
     changes: list[Change] = field(default_factory=list)
+    list_result: ListResult | None = None
+    list_doc: ResultList | None = None
     error: str | None = None
 
 
@@ -56,5 +63,8 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
     if lk is not None and lk.cycle:
         en.changes = record_facts(session, lk.key, en.result, document_sha256=en.doc.sha256,
                                   item_id=item.id)
+    if item.type in LIST_KINDS:
+        en.list_result = extract_rows(text.texts())
+        en.list_doc = save_list(session, item, en.list_result)
     session.flush()
     return en

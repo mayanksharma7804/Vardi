@@ -20,6 +20,7 @@ from vardi.docs.store import DOCS_DIR
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
+from vardi.lists.store import notify_watchers
 from vardi.notify.digest import queue_sitrep
 from vardi.notify.format import format_degraded_alert, format_item_alert
 from vardi.notify.outbox import drain, enqueue
@@ -84,6 +85,11 @@ async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Sour
         session.commit()
         queue_alerts(session, r, by_id[r.source_id], settings, enrichments)
         update_reminders(session, settings, enrichments)
+        for item in r.new_items:
+            en = enrichments.get(item.id)
+            if en is not None and en.list_doc is not None:
+                notify_watchers(session, item, en.list_doc, en.list_result)
+        session.commit()
     if telegram is not None:
         await drain(session, telegram)
     return list(results)

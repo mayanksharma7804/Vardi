@@ -217,3 +217,33 @@ class UserRoll(Base):
     exam_key: Mapped[str] = mapped_column(String(64), index=True)
     roll_no: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# --- Result / merit lists. No DOB column: the extractor drops it at ingest. ---
+
+
+class ResultList(Base):
+    __tablename__ = "lists"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), unique=True)
+    exam_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(32))  # DocType value, e.g. final_result
+    document_sha256: Mapped[str | None] = mapped_column(String(64))
+    stated_total: Mapped[int | None] = mapped_column(Integer)
+    parsed_total: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))  # ok | partial | unreadable
+    problems: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ListRow(Base):
+    __tablename__ = "list_rows"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    list_id: Mapped[int] = mapped_column(ForeignKey("lists.id"), index=True)
+    serial: Mapped[int | None] = mapped_column(Integer)
+    roll: Mapped[str] = mapped_column(String(32), index=True)
+    name: Mapped[str] = mapped_column(String(128))
+    numbers: Mapped[str] = mapped_column(Text, default="[]")  # JSON: marks / ranks as printed
+    page: Mapped[int] = mapped_column(Integer)
