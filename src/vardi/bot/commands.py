@@ -12,13 +12,18 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from html import escape
+from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from vardi.catalog.attempts import CpssStatus, Cycle, EntryRule, Profile, attempts_report
 from vardi.catalog.eligibility import find_eligible
 from vardi.catalog.render import render_attempts, render_eligibility
 from vardi.check.scam import check_text
+from vardi.db.models import Document, Item
+from vardi.docs.store import DOCS_DIR
 from vardi.exams.lifecycle import timeline
 from vardi.lists.store import find_everywhere, render_find
 from vardi.users.store import (
@@ -44,6 +49,7 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 /myroll <cycle> <roll no>: DM me when a list with my roll number is out
 /find <roll no>: search the lists Vardi has read
 /check <link or message>: is it from an official source?
+/doc <number>: the official PDF from an alert, with its SHA-256
 /profile: set DOB, gender and qualifications for the two below
 /eligible: entries you can apply for
 /attempts: attempts left, flying counted separately
@@ -87,6 +93,43 @@ class BotContext:
     cycles: list[Cycle] = field(default_factory=list)
     limiter: RateLimiter = field(default_factory=lambda: RateLimiter(limit=10, window_s=3600))
     today: Callable[[], date] = date.today
+    docs_dir: Path = DOCS_DIR
+
+
+@dataclass(frozen=True)
+class DocReply:
+    """Send a stored PDF instead of text. ``caption`` is already HTML-safe."""
+
+    sha256: str
+    caption: str
+
+
+def find_document(session: Session, ref: str) -> tuple[Document, Item | None] | None:
+    """A stored PDF by alert item id ("412") or SHA-256 prefix (at least 8 hex characters)."""
+    ref = ref.strip().lower()
+    if ref.isdigit():
+        item = session.get(Item, int(ref))
+        if item is None or not item.document_sha256:
+            return None
+        doc = session.get(Document, item.document_sha256)
+        return (doc, item) if doc else None
+    if re.fullmatch(r"[0-9a-f]{8,64}", ref):
+        docs = session.scalars(select(Document).where(Document.sha256.startswith(ref)).limit(2)).all()
+        if len(docs) == 1:
+            item = session.scalars(select(Item).where(Item.document_sha256 == docs[0].sha256)
+                                   .order_by(Item.id)).first()
+            return docs[0], item
+    return None
+
+
+def doc_caption(doc: Document, item: Item | None) -> str:
+    lines = []
+    if item is not None:
+        lines.append(f"<b>{escape(item.title_raw[:300])}</b>")
+    lines.append(f'🔗 <a href="{escape(doc.url, quote=True)}">Official link</a>')
+    lines.append(f"🔐 SHA-256 <code>{doc.sha256}</code>")
+    lines.append("<i>Copy kept by Vardi (unofficial). Prefer the official link.</i>")
+    return "\n".join(lines)
 
 
 def parse_profile(args: list[str]) -> Profile:
@@ -126,7 +169,7 @@ def parse_profile(args: list[str]) -> Profile:
                    expected=expected, cpss=cpss)
 
 
-def handle(session: Session, uid: int, text: str, ctx: BotContext) -> str:
+def handle(session: Session, uid: int, text: str, ctx: BotContext) -> str | DocReply:
     """Reply text for one private message."""
     text = text.strip()
     if not text.startswith("/"):
@@ -141,7 +184,8 @@ def handle(session: Session, uid: int, text: str, ctx: BotContext) -> str:
         return str(exc)
 
 
-def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str, ctx: BotContext) -> str:
+def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
+              ctx: BotContext) -> str | DocReply:
     if cmd in ("start", "help"):
         return HELP
     if cmd == "exams":
@@ -194,6 +238,15 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str, 
         if cmd == "eligible":
             return render_eligibility(find_eligible(ctx.rules, ctx.cycles, p, ctx.today()))
         return render_attempts(attempts_report(ctx.rules, ctx.cycles, p, ctx.today()))
+    if cmd == "doc":
+        if len(args) != 1:
+            return "Usage: /doc <number from an alert>, e.g. /doc 412"
+        if not ctx.limiter.allow(uid, "doc"):
+            return "Too many documents requested. Please try again in an hour."
+        found = find_document(session, args[0])
+        if found is None:
+            return "No stored PDF with that number. Use the number shown in an alert after /doc."
+        return DocReply(found[0].sha256, doc_caption(*found))
     if cmd == "mydata":
         return my_data(session, uid).render()
     if cmd == "deleteme":

@@ -78,7 +78,7 @@ def format_item_alert(item: Item, source: Source, enrichment: Enrichment | None 
     else:
         lines.append(f'🔗 <a href="{escape(source.url, quote=True)}">{escape(source.name)}</a>')
     if enrichment and enrichment.doc:
-        lines.append(f"🔐 SHA-256 <code>{enrichment.doc.sha256[:12]}…</code>")
+        lines.append(f"🔐 SHA-256 <code>{enrichment.doc.sha256[:12]}…</code> · /doc {item.id}")
     if item.type_conf < 0.6:
         lines.append("<i>Type not recognised automatically — open the official link.</i>")
     lines += ["", f"<i>{escape(DISCLAIMER)}</i>"]

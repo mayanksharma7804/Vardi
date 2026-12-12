@@ -36,9 +36,23 @@ class TelegramClient:
             payload["offset"] = offset
         return await self._call("getUpdates", payload, timeout=timeout_s + 10)
 
-    async def _call(self, method: str, payload: dict, *, timeout: float | None = None) -> dict | list:
+    async def send_document(self, chat_id: str, *, caption: str, file_id: str | None = None,
+                            data: bytes | None = None, filename: str = "document.pdf") -> dict:
+        """Send a PDF by cached ``file_id`` (no upload) or upload ``data`` once."""
+        base = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"}
+        if file_id:
+            return await self._call("sendDocument", {**base, "document": file_id})
+        if data is None:
+            raise ValueError("need file_id or data")
+        return await self._call("sendDocument", base,
+                                files={"document": (filename, data, "application/pdf")}, timeout=120)
+
+    async def _call(self, method: str, payload: dict, *, files: dict | None = None,
+                    timeout: float | None = None) -> dict | list:
+        # multipart (form fields + file) for uploads, JSON otherwise
+        body = {"data": payload, "files": files} if files else {"json": payload}
         try:
-            resp = await self._client.post(f"{self._base}/{method}", json=payload,
+            resp = await self._client.post(f"{self._base}/{method}", **body,
                                            timeout=timeout or self._client.timeout)
         except httpx.HTTPError as exc:
             raise TelegramError(f"network error: {exc.__class__.__name__}") from exc
