@@ -27,6 +27,7 @@ from vardi.db.models import Document, Item
 from vardi.docs.store import DOCS_DIR
 from vardi.exams.lifecycle import timeline
 from vardi.exams.stats import cutoff_history, funnel, render_cutoffs, render_funnel
+from vardi.exams.upcoming import render_upcoming, upcoming
 from vardi.lists.store import find_everywhere, render_find
 from vardi.users.store import (
     UserInputError,
@@ -50,6 +51,7 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 
 /exams: exam ids you can follow
 /subscribe <exam>, /unsubscribe <exam>, /subs
+/upcoming: next last dates and exam dates
 /status <cycle>: timeline, e.g. /status afcat-2027-1
 /cutoff <exam>: total marks of recommended candidates, past cycles
 /myroll <cycle> <roll no>: DM me when a list with my roll number is out
@@ -85,6 +87,7 @@ MENU: list[tuple[str, str]] = [
     ("exams", "Exam ids you can follow"),
     ("subscribe", "Follow an exam: /subscribe afcat"),
     ("subs", "Exams you follow"),
+    ("upcoming", "Next last dates and exam dates"),
     ("status", "Timeline of a cycle: /status afcat-2027-1"),
     ("find", "Search result lists by roll number"),
     ("myroll", "DM me when my roll number appears"),
@@ -242,6 +245,10 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
     if cmd == "unsubscribe":
         removed = [f for f in args[:10] if unsubscribe(session, uid, f)]
         return ("Unsubscribed: " + ", ".join(removed)) if removed else "You were not subscribed to that."
+    if cmd == "upcoming":
+        subs = subscriptions(session, uid)
+        rows = upcoming(session, ctx.today(), set(subs) if subs else None)
+        return render_upcoming(rows, ctx.today(), followed=bool(subs))
     if cmd == "subs":
         subs = subscriptions(session, uid)
         return ("You follow: " + ", ".join(subs)) if subs else "You follow nothing yet. See /exams."
