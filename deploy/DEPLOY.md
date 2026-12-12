@@ -28,6 +28,9 @@ sudo -u vardi cp .env.example .env && sudo chmod 600 .env && sudo -u vardi nano 
 
 # 3b. Create the database and check everything (read-only; never prints secrets)
 sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi migrate --db $VARDI_DB && .venv/bin/vardi doctor'
+#    Token + chat ids: sends one test message to the admin chat and the channel
+#    (the bot must be an admin of the channel). Delete the messages afterwards.
+sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi telegram-test --channel'
 
 # 4. First run: baseline (stores current notices, sends nothing)
 sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi run --once --db $VARDI_DB'

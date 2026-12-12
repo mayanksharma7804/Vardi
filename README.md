@@ -46,7 +46,7 @@ listens on a public port except the optional calendar feed behind Caddy.
 
 ## Status
 
-Work in progress. Built and tested (360 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (363 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -116,6 +116,7 @@ uv run vardi sources
 uv run vardi fetch --source upsc --dry-run
 uv run vardi check "https://joinindianarmy-nic.in/apply"
 uv run vardi doctor          # what is still missing before deploy
+uv run vardi telegram-test   # token works? sends a test message to the admin chat
 uv run vardi eval all        # accuracy report from eval/labels (see eval/labels/README.md)
 ```
 

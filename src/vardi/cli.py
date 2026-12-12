@@ -8,6 +8,7 @@
     vardi worker                          run forever: watch sources, send alerts (VM only)
     vardi eval [titles|fields|lists|projection|all]   accuracy report from eval/labels
     vardi doctor                          read-only check of config, settings, database, OCR
+    vardi telegram-test [--channel]       check the token, send a test message to admin (+channel)
     vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
     vardi usage [--days 7]                users, retention, command counts (anonymous)
     vardi alerts list|label|report        hand-label sent alerts; change-detection precision
@@ -254,6 +255,47 @@ def cmd_doctor(args) -> int:
     return 1 if failed else 0
 
 
+def cmd_telegram_test(args) -> int:
+    from vardi.notify.telegram import TelegramClient, TelegramError
+    from vardi.settings import load_settings
+
+    settings = load_settings()
+    if not settings.bot_token:
+        _print("error: set VARDI_BOT_TOKEN")
+        return 1
+    targets = [("admin chat", settings.admin_chat_id)]
+    if args.channel:
+        targets.append(("channel", settings.channel_id))
+
+    async def go() -> int:
+        client = TelegramClient(settings.bot_token)
+        failed = 0
+        try:
+            try:
+                me = await client.get_me()
+            except TelegramError as e:  # message never contains the token
+                _print(f"token check failed: {e}")
+                return 1
+            _print(f"bot: @{me.get('username')} (id {me.get('id')})")
+            if settings.bot_username and settings.bot_username.lower() != str(me.get("username", "")).lower():
+                _print(f"warning: VARDI_BOT_USERNAME is {settings.bot_username}, Telegram says {me.get('username')}")
+            for name, chat in targets:
+                if not chat:
+                    _print(f"{name}: not configured, skipped")
+                    continue
+                try:
+                    await client.send_message(chat, "✅ Vardi test message. Setup works; you can delete this.")
+                    _print(f"{name} ({chat}): sent")
+                except TelegramError as e:
+                    failed += 1
+                    _print(f"{name} ({chat}): FAILED: {e} (is the bot an admin of the channel / has it been started?)")
+        finally:
+            await client.aclose()
+        return 1 if failed else 0
+
+    return asyncio.run(go())
+
+
 def cmd_backup(args) -> int:
     from vardi.backup import backup_db
     from vardi.db.models import DEFAULT_DB_PATH
@@ -423,6 +465,9 @@ def main(argv: list[str] | None = None) -> int:
     dp = sub.add_parser("doctor", help="check config, settings, database and OCR (read-only)")
     dp.add_argument("--db")
     dp.set_defaults(func=cmd_doctor)
+    ttp = sub.add_parser("telegram-test", help="check the bot token and send a test message")
+    ttp.add_argument("--channel", action="store_true", help="also post the test message to the channel")
+    ttp.set_defaults(func=cmd_telegram_test)
     bkp = sub.add_parser("backup", help="online copy of the database, integrity-checked")
     bkp.add_argument("--db")
     bkp.add_argument("--dir", help="default: <db folder>/backups")

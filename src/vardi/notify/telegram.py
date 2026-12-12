@@ -25,6 +25,10 @@ class TelegramClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    async def get_me(self) -> dict:
+        """The bot's own account (checks that the token works)."""
+        return await self._call("getMe", {})
+
     async def send_message(self, chat_id: str, text: str) -> dict:
         return await self._call("sendMessage", {
             "chat_id": chat_id, "text": text, "parse_mode": "HTML",
