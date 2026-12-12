@@ -1,12 +1,21 @@
 """/check: matching a forwarded message against notices seen on official sites."""
 
-from datetime import UTC, datetime, timedelta
+import asyncio
+import hashlib
+import json
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+import pytest
+import respx
 
 from vardi.bot.commands import BotContext, handle
-from vardi.check.match import NOT_FOUND, match_items, match_lines, words
+from vardi.bot.poller import pdf_to_check, poll_forever
+from vardi.check.match import NOT_FOUND, match_items, match_lines, pdf_verdict, words
 from vardi.check.scam import strip_links
-from vardi.db.models import Item, SourceState, init_db, make_engine
+from vardi.db.models import Document, Item, SourceState, UsageCount, init_db, make_engine
 from vardi.detect.normalize import normalize_title
+from vardi.notify.telegram import TelegramClient
 
 NOW = datetime(2026, 12, 13, 4, 0, tzinfo=UTC)
 
@@ -64,3 +73,91 @@ def test_check_command_shows_match():
     out = handle(s, 9, "/check Navy 10+2 B.Tech cadet entry scheme January 2028 course apply now", ctx)
     assert "📄 Matches a notice on a tracked official site" in out
     assert out.rstrip().endswith("Always confirm on the official website.")
+
+
+# --- forwarded PDFs -----------------------------------------------------------
+
+PDF = b"%PDF-1.4 official notice bytes"
+SHA = hashlib.sha256(PDF).hexdigest()
+
+
+def _doc_update(update_id=1, chat_type="private", mime="application/pdf", name="notice.pdf"):
+    return {"update_id": update_id, "message": {
+        "chat": {"id": 42, "type": chat_type}, "from": {"id": 42, "is_bot": False},
+        "document": {"file_id": "FILE1", "mime_type": mime, "file_name": name, "file_size": len(PDF)}}}
+
+
+def test_pdf_to_check_filters():
+    assert pdf_to_check(_doc_update()) == (42, 42, "FILE1")
+    assert pdf_to_check(_doc_update(mime="application/octet-stream", name="NOTICE.PDF")) == (42, 42, "FILE1")
+    assert pdf_to_check(_doc_update(chat_type="group")) is None
+    assert pdf_to_check(_doc_update(mime="image/png", name="a.png")) is None
+    assert pdf_to_check({"update_id": 1, "message": {"chat": {"id": 1, "type": "private"}, "text": "hi"}}) is None
+
+
+def test_pdf_verdict_known_and_unknown():
+    s = _session()
+    assert "not an exact copy" in pdf_verdict(s, PDF)
+    s.add(Document(sha256=SHA, url="https://afcat.cdac.in/AFCAT/x.pdf", size=len(PDF)))
+    _item(s, 5, "AFCAT 01/2027 Notification", sha=SHA)
+    out = pdf_verdict(s, PDF)
+    assert f"✅ SHA-256 {SHA[:8]}…{SHA[-4:]}: the same file, byte for byte, that Vardi downloaded from afcat.cdac.in" in out
+    assert "“AFCAT 01/2027 Notification” (first seen 10 Dec 2026) · /doc 5" in out
+    assert "not an exact copy" in pdf_verdict(s, PDF + b" edited")
+
+
+class _Stop(Exception):
+    pass
+
+
+def test_poll_loop_checks_a_forwarded_pdf():
+    make = init_db(make_engine(":memory:"))
+    with make() as s:
+        s.add(SourceState(id="afcat", status="ok"))
+        s.add(Document(sha256=SHA, url="https://afcat.cdac.in/AFCAT/x.pdf", size=len(PDF)))
+        s.commit()
+    ctx = BotContext(official_hosts=frozenset())
+    base = "https://api.telegram.org/botTEST:TOKEN"
+    with respx.mock:
+        respx.post(f"{base}/getUpdates").mock(side_effect=[
+            httpx.Response(200, json={"ok": True, "result": [_doc_update(update_id=7)]}),
+            httpx.Response(200, json={"ok": False, "error_code": 502, "description": "Bad Gateway"}),
+        ])
+        respx.post(f"{base}/getFile").respond(200, json={"ok": True, "result": {
+            "file_id": "FILE1", "file_size": len(PDF), "file_path": "documents/file_1.pdf"}})
+        respx.get("https://api.telegram.org/file/botTEST:TOKEN/documents/file_1.pdf").respond(200, content=PDF)
+        sent = respx.post(f"{base}/sendMessage").respond(200, json={"ok": True, "result": {}})
+
+        async def stop(_s):
+            raise _Stop
+
+        async def go():
+            client = TelegramClient("TEST:TOKEN")
+            try:
+                await poll_forever(make, client, ctx, sleep=stop)
+            finally:
+                await client.aclose()
+
+        with pytest.raises(_Stop):
+            asyncio.run(go())
+
+    body = json.loads(sent.calls[0].request.content)
+    assert body["chat_id"] == "42" and "byte for byte" in body["text"]
+    with make() as s:
+        assert s.get(UsageCount, (date.today(), "check_pdf")).count == 1
+
+
+def test_oversized_file_is_refused():
+    base = "https://api.telegram.org/botTEST:TOKEN"
+
+    async def go():
+        client = TelegramClient("TEST:TOKEN")
+        try:
+            return await client.download_file("F", max_bytes=10)
+        finally:
+            await client.aclose()
+
+    with respx.mock:
+        respx.post(f"{base}/getFile").respond(200, json={"ok": True, "result": {"file_size": 11, "file_path": "x"}})
+        with pytest.raises(Exception, match="too large"):
+            asyncio.run(go())

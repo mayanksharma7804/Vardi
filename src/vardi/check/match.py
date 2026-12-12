@@ -8,16 +8,18 @@ match. The answer is "found on a tracked official source" or "not found", never
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from vardi.check.scam import strip_links
-from vardi.db.models import Item, utcnow
+from vardi.db.models import Document, Item, utcnow
 
 LOOKBACK = timedelta(days=365)
 MIN_TITLE_WORDS = 3
@@ -74,3 +76,21 @@ def match_lines(session: Session, text: str, *, now: datetime | None = None) -> 
     if len(words(body)) < MIN_MESSAGE_WORDS:
         return []
     return [m.render() for m in match_items(session, body, now=now)] or [NOT_FOUND]
+
+
+def pdf_verdict(session: Session, data: bytes) -> str:
+    """Is this PDF byte-for-byte one Vardi downloaded from a tracked official site?"""
+    sha = hashlib.sha256(data).hexdigest()
+    short = f"{sha[:8]}…{sha[-4:]}"
+    doc = session.get(Document, sha)
+    if doc is None:
+        lines = [f"🔎 SHA-256 {short}: not an exact copy of any PDF Vardi saved from a tracked official site.",
+                 "It could be edited or fake, or just a PDF Vardi has not seen. Look for it on the official website."]
+    else:
+        host = urlsplit(doc.url).hostname or "an official site"
+        lines = [f"✅ SHA-256 {short}: the same file, byte for byte, that Vardi downloaded from {host}."]
+        item = session.scalars(select(Item).where(Item.document_sha256 == sha).order_by(Item.first_seen_at)).first()
+        if item is not None:
+            lines.append(f"Published as “{item.title_raw[:140]}” (first seen {item.first_seen_at:%d %b %Y}) · /doc {item.id}")
+    lines.append("⚠️ Vardi is unofficial. Always confirm on the official website.")
+    return "\n".join(lines)

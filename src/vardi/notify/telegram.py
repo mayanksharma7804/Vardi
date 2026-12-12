@@ -19,6 +19,7 @@ class TelegramClient:
         if not token:
             raise ValueError("Telegram bot token is empty (set VARDI_BOT_TOKEN)")
         self._base = f"{api_base.rstrip('/')}/bot{token}"  # api_base: a fake server in tests
+        self._file_base = f"{api_base.rstrip('/')}/file/bot{token}"
         self._client = httpx.AsyncClient(timeout=20, transport=transport)
 
     async def aclose(self) -> None:
@@ -47,6 +48,19 @@ class TelegramClient:
             raise ValueError("need file_id or data")
         return await self._call("sendDocument", base,
                                 files={"document": (filename, data, "application/pdf")}, timeout=120)
+
+    async def download_file(self, file_id: str, *, max_bytes: int) -> bytes:
+        """A file a user sent to the bot (getFile, then download). Size-capped."""
+        info = await self._call("getFile", {"file_id": file_id})
+        if (info.get("file_size") or 0) > max_bytes or not info.get("file_path"):
+            raise TelegramError("file too large or not downloadable")
+        try:
+            resp = await self._client.get(f"{self._file_base}/{info['file_path']}", timeout=60)
+        except httpx.HTTPError as exc:
+            raise TelegramError(f"network error: {exc.__class__.__name__}") from exc
+        if resp.status_code != 200 or len(resp.content) > max_bytes:
+            raise TelegramError(f"file download failed: HTTP {resp.status_code}")
+        return resp.content
 
     async def set_my_commands(self, commands: list[tuple[str, str]]) -> bool:
         """The command menu users see in Telegram: (command without "/", description)."""

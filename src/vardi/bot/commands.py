@@ -54,7 +54,7 @@ HELP = """Vardi: alerts from official defence recruitment websites.
 /cutoff <exam>: total marks of recommended candidates, past cycles
 /myroll <cycle> <roll no>: DM me when a list with my roll number is out
 /find <roll no>: search the lists Vardi has read
-/check <link or message>: is it from an official source?
+/check <link or message>: is it from an official source? (or just send me the PDF)
 /doc <number>: the official PDF from an alert, with its SHA-256
 /calendar: private calendar link with deadlines of exams you follow
 /profile: set DOB, gender and qualifications for the two below

@@ -10,9 +10,12 @@ from pathlib import Path
 from sqlalchemy.orm import Session, sessionmaker
 
 from vardi.bot.commands import MENU, BotContext, DocReply, handle
+from vardi.check.match import pdf_verdict
 from vardi.db.models import Document
 from vardi.docs.store import sha256_bytes
 from vardi.notify.telegram import TelegramClient, TelegramError
+from vardi.users.store import touch_user
+from vardi.users.usage import count_use
 
 log = logging.getLogger("vardi.bot")
 MAX_TEXT = 4096
@@ -73,6 +76,41 @@ async def send_doc(make_session: sessionmaker, client: TelegramClient, chat_id: 
     return "uploaded"
 
 
+MAX_CHECK_PDF = 20 * 1024 * 1024  # the Bot API's download limit
+
+
+def pdf_to_check(update: dict) -> tuple[int, int, str] | None:
+    """(chat id, user id, file_id) for a PDF sent in a private chat, else None."""
+    msg = update.get("message") or {}
+    chat, sender, doc = msg.get("chat") or {}, msg.get("from") or {}, msg.get("document") or {}
+    if chat.get("type") != "private" or sender.get("is_bot") or "id" not in sender or not doc.get("file_id"):
+        return None
+    is_pdf = doc.get("mime_type") == "application/pdf" or str(doc.get("file_name", "")).lower().endswith(".pdf")
+    return (int(chat["id"]), int(sender["id"]), doc["file_id"]) if is_pdf else None
+
+
+async def check_pdf(make_session: sessionmaker, client: TelegramClient, update: dict, ctx: BotContext) -> str | None:
+    """Reply for a forwarded PDF: is it byte-for-byte a PDF from an official site?
+    The file is fetched from Telegram (never from a user's link) and not kept."""
+    target = pdf_to_check(update)
+    if target is None:
+        return None
+    _, uid, file_id = target
+    if not ctx.limiter.allow(uid, "check"):
+        return "Too many checks. Please try again in an hour."
+    try:
+        data = await client.download_file(file_id, max_bytes=MAX_CHECK_PDF)
+    except TelegramError as exc:
+        log.warning("PDF check download failed: %s", exc)
+        return "I could not read that file (PDFs up to 20 MB). Try /check with the link or text instead."
+    with make_session() as session:
+        touch_user(session, uid)
+        count_use(session, "check_pdf", ctx.today())
+        text = pdf_verdict(session, data)
+        session.commit()
+    return escape(text, quote=False)
+
+
 async def register_menu(client: TelegramClient) -> bool:
     """Best effort: a failure here must not stop the bot from answering."""
     try:
@@ -103,6 +141,12 @@ async def poll_forever(make_session: sessionmaker, client: TelegramClient, ctx: 
                     log.exception("handler failed for update %s", update.get("update_id"))
                     continue
             if out is None:
+                try:
+                    pdf_reply = await check_pdf(make_session, client, update, ctx)
+                    if pdf_reply is not None:
+                        await client.send_message(str(update["message"]["chat"]["id"]), pdf_reply)
+                except Exception:  # never let one file stop the bot
+                    log.exception("PDF check failed for update %s", update.get("update_id"))
                 continue
             try:
                 if isinstance(out[1], DocReply):
