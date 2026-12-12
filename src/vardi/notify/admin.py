@@ -24,6 +24,7 @@ from vardi.db.models import (
 )
 from vardi.notify.outbox import MAX_ATTEMPTS, enqueue
 from vardi.notify.reminders import IST
+from vardi.users.usage import command_line, counts
 
 SUMMARY_AT = time(8, 0)
 STALE_AFTER = timedelta(hours=6)  # a source with no success for this long needs a look
@@ -96,6 +97,11 @@ def build_admin_summary(session: Session, now: datetime | None = None, *,
     users = _count(session, select(func.count()).select_from(User))
     subs = _count(session, select(func.count()).select_from(Subscription))
     lines.append(f"Users: {users}, subscriptions: {subs}")
+    yesterday = now.astimezone(IST).date() - timedelta(days=1)
+    used = counts(session, yesterday, yesterday)
+    if used:
+        risky = f"; risky /check {used.get('check:risky', 0)}/{used['check']}" if used.get("check") else ""
+        lines.append(f"Bot use yesterday: {command_line(used)}{risky}")
 
     if catalogue is not None:
         try:

@@ -8,6 +8,7 @@
     vardi worker                          run forever: watch sources, send alerts (VM only)
     vardi eval [titles|fields|lists|projection|all]   accuracy report from eval/labels
     vardi backup [--keep 14]              integrity-checked database copy (nightly timer)
+    vardi usage [--days 7]                users, retention, command counts (anonymous)
     vardi latency                         alert latency, lead/lag vs other channels
     vardi competitor <@ch> <item> "<time>"  log another channel's post time (IST)
 """
@@ -249,6 +250,17 @@ def cmd_backup(args) -> int:
     return 0
 
 
+def cmd_usage(args) -> int:
+    from datetime import date
+
+    from vardi.db.models import init_db, make_engine
+    from vardi.users.usage import render_usage
+
+    session = init_db(make_engine(args.db))()
+    _print(render_usage(session, date.today(), days=args.days))
+    return 0
+
+
 def cmd_latency(args) -> int:
     from vardi.db.models import init_db, make_engine
     from vardi.eval.latency import render_latency
@@ -357,6 +369,10 @@ def main(argv: list[str] | None = None) -> int:
     bkp.add_argument("--dir", help="default: <db folder>/backups")
     bkp.add_argument("--keep", type=int, default=14, help="newest copies to keep")
     bkp.set_defaults(func=cmd_backup)
+    up = sub.add_parser("usage", help="bot users, retention and command counts (no personal data)")
+    up.add_argument("--days", type=int, default=7)
+    up.add_argument("--db")
+    up.set_defaults(func=cmd_usage)
     lp = sub.add_parser("latency", help="alert latency and lead/lag against other channels")
     lp.add_argument("--db")
     lp.set_defaults(func=cmd_latency)

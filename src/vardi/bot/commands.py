@@ -41,6 +41,7 @@ from vardi.users.store import (
     unsubscribe,
     watch_roll,
 )
+from vardi.users.usage import COMMANDS, count_use
 
 HELP = """Vardi: alerts from official defence recruitment websites.
 (Unofficial project, not linked to any government body.)
@@ -183,6 +184,7 @@ def handle(session: Session, uid: int, text: str, ctx: BotContext) -> str | DocR
     cmd = head[1:].split("@", 1)[0].lower()  # "/find@VardiAlertsBot" in some clients
     args = rest.split()
     touch_user(session, uid)
+    count_use(session, cmd if cmd in COMMANDS else "unknown", ctx.today())
     try:
         return _dispatch(session, uid, cmd, args, rest.strip(), ctx)
     except UserInputError as exc:
@@ -234,7 +236,10 @@ def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
             return "Usage: /check <link or forwarded message>. I never open the link."
         if not ctx.limiter.allow(uid, "check"):
             return "Too many checks. Please try again in an hour."
-        return check_text(rest[:4000], ctx.official_hosts).summary()
+        report = check_text(rest[:4000], ctx.official_hosts)
+        if report.risky:
+            count_use(session, "check:risky", ctx.today())
+        return report.summary()
     if cmd == "profile":
         if not args:
             p = load_profile(session, uid)
