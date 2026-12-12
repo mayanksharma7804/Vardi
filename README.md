@@ -75,6 +75,8 @@ uv run pytest
 uv run vardi sources
 uv run vardi fetch --source upsc --dry-run
 uv run vardi check "https://joinindianarmy-nic.in/apply"
+uv run vardi doctor          # what is still missing before deploy
+uv run vardi eval all        # accuracy report from eval/labels (see eval/labels/README.md)
 ```
 
 ## License
