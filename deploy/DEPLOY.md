@@ -23,6 +23,14 @@ sudo -u vardi bash -c 'set -a; . ./.env; .venv/bin/vardi status --db $VARDI_DB'
 sudo cp deploy/vardi-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now vardi-worker
 journalctl -u vardi-worker -f
+
+# 6. Start the bot (same database; long polling, so no port is opened)
+sudo cp deploy/vardi-bot.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now vardi-bot
+journalctl -u vardi-bot -f
 ```
+
+The worker and the bot share one SQLite file in WAL mode. Only one bot process may
+poll a token at a time (Telegram rejects a second `getUpdates` caller).
 
 Check health: `vardi status`, the admin Telegram chat, and healthchecks.io.

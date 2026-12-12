@@ -1,0 +1,23 @@
+[Unit]
+Description=Vardi Telegram bot (long polling; no open port)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vardi
+WorkingDirectory=/opt/vardi
+EnvironmentFile=/opt/vardi/.env
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/vardi/.venv/bin/vardi bot
+Restart=always
+RestartSec=10
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/vardi /opt/vardi/data
+
+[Install]
+WantedBy=multi-user.target
