@@ -27,7 +27,11 @@ class CycleResult:
 
 async def run_source_once(fetcher: PoliteFetcher, session: Session, source: Source,
                           *, use_conditional: bool = True,
-                          snapshot_dir: Path | None = SNAPSHOT_DIR) -> CycleResult:
+                          snapshot_dir: Path | None | str = "default") -> CycleResult:
+    """One fetch → parse → diff cycle. ``snapshot_dir=None`` disables HTML snapshots;
+    the default is resolved at call time so tests can redirect it."""
+    if snapshot_dir == "default":
+        snapshot_dir = SNAPSHOT_DIR
     state = get_state(session, source.id)
     run = FetchRun(source_id=source.id, started_at=utcnow())
     session.add(run)

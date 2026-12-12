@@ -13,7 +13,8 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from vardi.db.models import Document, Item, ResultList
-from vardi.docs.store import DOCS_DIR, StoredDoc, download_pdf
+from vardi.docs import store as docstore
+from vardi.docs.store import StoredDoc, download_pdf
 from vardi.docs.text import extract_text
 from vardi.exams.facts import Change, record_facts
 from vardi.exams.linker import link
@@ -38,7 +39,7 @@ class Enrichment:
 
 
 async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
-                      docs_dir: Path = DOCS_DIR) -> Enrichment:
+                      docs_dir: Path | None = None) -> Enrichment:
     en = Enrichment()
     lk = link(item.title_norm)
     if lk is not None:
@@ -46,7 +47,7 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
     if not item.url or not _PDF_URL.search(item.url):
         return en
     try:
-        en.doc = await download_pdf(fetcher, item.url, docs_dir=docs_dir)
+        en.doc = await download_pdf(fetcher, item.url, docs_dir=docs_dir or docstore.DOCS_DIR)
         text = extract_text(en.doc.path)
     except (FetchError, Exception) as exc:  # a bad PDF must never block the alert
         en.error = f"{type(exc).__name__}: {exc}"

@@ -14,10 +14,11 @@ class TelegramError(Exception):
 
 
 class TelegramClient:
-    def __init__(self, token: str, *, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, token: str, *, transport: httpx.AsyncBaseTransport | None = None,
+                 api_base: str = API):
         if not token:
             raise ValueError("Telegram bot token is empty (set VARDI_BOT_TOKEN)")
-        self._base = f"{API}/bot{token}"
+        self._base = f"{api_base.rstrip('/')}/bot{token}"  # api_base: a fake server in tests
         self._client = httpx.AsyncClient(timeout=20, transport=transport)
 
     async def aclose(self) -> None:

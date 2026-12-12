@@ -16,7 +16,6 @@ import httpx
 from sqlalchemy.orm import Session
 
 from vardi.config import Source, load_sources
-from vardi.docs.store import DOCS_DIR
 from vardi.enrich import Enrichment, enrich_item
 from vardi.exams.lifecycle import family_of, load_lifecycles
 from vardi.fetch.client import PoliteFetcher
@@ -75,7 +74,7 @@ def update_reminders(session: Session, settings: Settings, enrichments: dict[int
 
 async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Source],
                     settings: Settings, telegram: TelegramClient | None, *,
-                    docs_dir: Path = DOCS_DIR) -> list[CycleResult]:
+                    docs_dir: Path | None = None) -> list[CycleResult]:
     results = await asyncio.gather(*(run_source_once(fetcher, session, s) for s in sources))
     by_id = {s.id: s for s in sources}
     for r in results:
