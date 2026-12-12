@@ -234,6 +234,10 @@ def handle(session: Session, uid: int, text: str, ctx: BotContext) -> str | DocR
 def _dispatch(session: Session, uid: int, cmd: str, args: list[str], rest: str,
               ctx: BotContext) -> str | DocReply:
     if cmd in ("start", "help"):
+        # Deep link t.me/<bot>?start=<exam> arrives as "/start <exam>": follow it in one tap.
+        if cmd == "start" and args and (fam := args[0].lower()) in family_ids():
+            note = f"Subscribed to {fam}." if subscribe(session, uid, fam) else f"You already follow {fam}."
+            return f"{note} Alerts for it come here.\n\n{HELP}"
         return HELP
     if cmd == "exams":
         return "Exam ids: " + ", ".join(family_ids()) + "\nFollow one with /subscribe <exam>."

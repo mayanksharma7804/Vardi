@@ -194,3 +194,12 @@ def test_menu_matches_commands_and_registers():
         assert json.loads(route.calls[0].request.content)["commands"][0] == {
             "command": "eligible", "description": "Entries you can apply for"}
         assert asyncio.run(go()) is False  # logged, not raised
+
+
+def test_start_deep_link_subscribes():
+    s, ctx = _s(), _ctx()
+    assert handle(s, UID, "/start afcat", ctx).startswith("Subscribed to afcat. Alerts for it come here.")
+    assert subscriptions(s, UID) == ["afcat"]
+    assert handle(s, UID, "/start AFCAT", ctx).startswith("You already follow afcat.")
+    assert handle(s, UID, "/start not-an-exam", ctx).startswith("Vardi: alerts")  # plain help
+    assert subscriptions(s, UID) == ["afcat"]
