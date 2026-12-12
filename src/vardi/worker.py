@@ -82,7 +82,8 @@ async def run_cycle(session: Session, fetcher: PoliteFetcher, sources: list[Sour
         enrichments = {}
         if r.source_id not in NO_ALERT_SOURCES:
             for item in r.new_items:
-                enrichments[item.id] = await enrich_item(session, fetcher, item, docs_dir=docs_dir)
+                enrichments[item.id] = await enrich_item(session, fetcher, item, docs_dir=docs_dir,
+                                                         ocr=settings.ocr)
         session.commit()
         queue_alerts(session, r, by_id[r.source_id], settings, enrichments)
         update_reminders(session, settings, enrichments)

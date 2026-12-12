@@ -23,6 +23,7 @@ class Settings:
     db_path: str | None = None
     healthcheck_url: str = ""
     public_url: str = ""
+    ocr: bool = False  # VARDI_OCR=1: read scanned pages with tesseract (install it first)
 
     @property
     def telegram_enabled(self) -> bool:
@@ -37,4 +38,5 @@ def load_settings() -> Settings:
         db_path=os.environ.get("VARDI_DB") or None,
         healthcheck_url=os.environ.get("VARDI_HEALTHCHECK_URL", "").strip(),
         public_url=os.environ.get("VARDI_PUBLIC_URL", "").strip().rstrip("/"),
+        ocr=os.environ.get("VARDI_OCR", "").strip() == "1",
     )

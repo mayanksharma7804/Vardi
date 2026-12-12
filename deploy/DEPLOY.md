@@ -7,6 +7,7 @@ No inbound port is needed: the bot uses long polling and the worker only makes o
 # 0. Packages (Ubuntu 24.04 already has Python 3.12)
 sudo apt-get update && sudo apt-get install -y git curl
 # optional, for scanned PDFs: sudo apt-get install -y tesseract-ocr tesseract-ocr-hin
+#   (then set VARDI_OCR=1 in .env; at most 20 pages are OCR'd per PDF)
 
 # 1. System user and folders. The user's home is NOT the code folder:
 #    git clone needs an empty /opt/vardi.

@@ -10,7 +10,7 @@ See [PLAN.md](PLAN.md) for the full design and roadmap.
 
 ## Status
 
-Work in progress. Built and tested (307 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (315 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
@@ -28,7 +28,7 @@ Work in progress. Built and tested (307 tests), not yet deployed. No real eligib
 - 9 PM SitRep digest; ICS calendar feed (stable UIDs, SEQUENCE bumps on corrigenda)
 
 **PDFs and facts**
-- Content-addressed PDF store, per-page text extraction, scanned-page detection (OCR hook)
+- Content-addressed PDF store, per-page text extraction, scanned-page detection, Tesseract OCR (hin+eng, VM only, `VARDI_OCR=1`); fields from low-confidence OCR pages are not shown
 - Indian date parser (day-first, Hindi months, Devanagari digits)
 - Field extraction with evidence, confidence, sanity checks and abstention
 - Exam linker (`config/exams.yaml`), versioned facts, corrigendum change detection

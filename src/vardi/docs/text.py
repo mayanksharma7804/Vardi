@@ -1,7 +1,8 @@
 """Per-page text from PDFs, with scanned-page detection.
 
 OCR (Tesseract, hin+eng) runs on the VM only and only for pages flagged as scanned;
-it plugs in later through ``ocr_page``. Locally, scanned pages are reported, not OCR'd.
+it plugs in through ``ocr_page`` (see ``vardi.docs.ocr``, enabled with VARDI_OCR=1).
+Locally, scanned pages are reported, not OCR'd.
 """
 
 from __future__ import annotations
