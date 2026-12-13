@@ -64,7 +64,7 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
         session.add(Document(sha256=en.doc.sha256, url=en.doc.url, size=en.doc.size,
                              pages=len(text.pages),
                              scanned_pages=",".join(map(str, text.scanned_pages)) or None,
-                             http_last_modified=en.doc.last_modified))
+                             http_last_modified=en.doc.last_modified, pdf_created=text.created))
     en.result = extract_fields(text.texts())
     if engine is not None and engine.confidence:
         cap_low_confidence(en.result, engine.confidence)

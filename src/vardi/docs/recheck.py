@@ -80,7 +80,7 @@ async def recheck_documents(session: Session, fetcher: PoliteFetcher, *, now: da
         if session.get(Document, stored.sha256) is None:
             session.add(Document(sha256=stored.sha256, url=stored.url, size=stored.size, pages=len(text.pages),
                                  scanned_pages=",".join(map(str, text.scanned_pages)) or None,
-                                 http_last_modified=stored.last_modified))
+                                 http_last_modified=stored.last_modified, pdf_created=text.created))
         changes: list[Change] = []
         lk = link(item.title_norm)
         key = lk.key if lk is not None and lk.cycle else None

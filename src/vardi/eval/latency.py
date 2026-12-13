@@ -1,8 +1,10 @@
 """Latency: how fast alerts go out, and who was first compared with other channels.
 
 * Detection latency: the PDF's HTTP ``Last-Modified`` (≈ when it was uploaded) to the
-  item's ``first_seen_at``. Gaps over a week, or negative ones, mean the header is not
-  an upload time (an old file re-linked, a server clock) and are left out.
+  item's ``first_seen_at``. Without that header the PDF's own CreationDate is used; it is
+  set when the file is written, before upload, so it is an upper bound. Gaps over a week,
+  or negative ones, are not an upload time (an old file re-linked, a server clock) and
+  are left out.
 * Pipeline latency: an item's ``first_seen_at`` to its channel alert's ``sent_at``.
 * Competitive latency: another channel's post time (logged by hand with
   ``vardi competitor``) minus our channel alert's ``sent_at``. Positive = Vardi was first.
@@ -12,10 +14,11 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from vardi.db.models import CompetitorPost, Document, Item, Outbox
@@ -60,26 +63,46 @@ def pipeline_latency(session: Session, since: datetime | None = None) -> list[fl
 MAX_DETECTION = timedelta(days=7)
 
 
-def detection_latency(session: Session) -> tuple[list[float], int]:
-    """Seconds from upload (Last-Modified) to first seen, and how many were left out."""
-    rows = session.execute(
-        select(Item.first_seen_at, Document.http_last_modified)
-        .join(Document, Document.sha256 == Item.document_sha256)
-        .where(Item.is_baseline.is_(False), Document.http_last_modified.is_not(None))
-    ).all()
-    out, skipped = [], 0
-    for seen, header in rows:
+@dataclass
+class Detection:
+    seconds: list[float] = field(default_factory=list)
+    skipped: int = 0
+    from_header: int = 0
+    from_pdf: int = 0  # CreationDate fallbacks: upper bounds
+
+
+def _upload_time(header: str | None, created: datetime | None) -> tuple[datetime | None, str]:
+    if header:
         try:
-            uploaded = _utc(parsedate_to_datetime(header))
+            return _utc(parsedate_to_datetime(header)), "header"
         except (TypeError, ValueError):
-            skipped += 1
+            pass
+    if created is not None:
+        return _utc(created), "pdf"
+    return None, ""
+
+
+def detection_latency(session: Session) -> Detection:
+    """Seconds from upload to first seen, which estimate was used, and how many were left out."""
+    rows = session.execute(
+        select(Item.first_seen_at, Document.http_last_modified, Document.pdf_created)
+        .join(Document, Document.sha256 == Item.document_sha256)
+        .where(Item.is_baseline.is_(False),
+               or_(Document.http_last_modified.is_not(None), Document.pdf_created.is_not(None)))
+    ).all()
+    det = Detection()
+    for seen, header, created in rows:
+        uploaded, basis = _upload_time(header, created)
+        gap = _utc(seen) - uploaded if uploaded else None
+        if gap is None or not timedelta(0) <= gap <= MAX_DETECTION:
+            det.skipped += 1
             continue
-        gap = _utc(seen) - uploaded
-        if timedelta(0) <= gap <= MAX_DETECTION:
-            out.append(gap.total_seconds())
+        det.seconds.append(gap.total_seconds())
+        if basis == "header":
+            det.from_header += 1
         else:
-            skipped += 1
-    return out, skipped
+            det.from_pdf += 1
+    return det
 
 
 def log_competitor(session: Session, channel: str, item_id: int, posted_at: datetime,
@@ -122,11 +145,16 @@ def dur(seconds: float) -> str:
 
 def render_latency(session: Session) -> str:
     lines = ["### Latency"]
-    det, skipped = detection_latency(session)
+    found = detection_latency(session)
+    det, skipped = found.seconds, found.skipped
     if det:
         lines += ["", md_table(["Notices", "p50", "p95", "Max"],
                                [[len(det), dur(percentile(det, 50)), dur(percentile(det, 95)), dur(max(det))]])]
-        lines.append("(PDF uploaded, per its HTTP Last-Modified → first seen by Vardi"
+        basis = "its HTTP Last-Modified"
+        if found.from_pdf:
+            basis += (f" ({found.from_pdf} from the PDF's creation date instead, an upper bound)"
+                      if found.from_header else " (here the PDF's creation date, an upper bound)")
+        lines.append(f"(PDF uploaded, per {basis} → first seen by Vardi"
                      + (f"; {skipped} left out as not an upload time)" if skipped else ")"))
     lat = pipeline_latency(session)
     if lat:

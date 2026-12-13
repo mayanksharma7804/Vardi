@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -31,6 +32,7 @@ class PageText:
 @dataclass
 class DocText:
     pages: list[PageText] = field(default_factory=list)
+    created: datetime | None = None  # the PDF's own CreationDate, in UTC
 
     @property
     def scanned_pages(self) -> list[int]:
@@ -51,11 +53,45 @@ def _lang(text: str) -> str:
     return "mixed"
 
 
+_PDF_DATE = re.compile(
+    r"^D?:?(?P<y>\d{4})(?P<mo>\d{2})?(?P<d>\d{2})?(?P<h>\d{2})?(?P<mi>\d{2})?(?P<s>\d{2})?"
+    r"(?:(?P<z>Z)|(?P<sign>[+-])(?P<oh>\d{2})'?(?P<om>\d{2})?'?)?"
+)
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def parse_pdf_date(raw: str | None) -> datetime | None:
+    """A PDF date string (``D:20261201103000+05'30'``) as UTC, or None.
+
+    Without a zone it is taken as IST: every tracked source is an Indian office.
+    """
+    m = _PDF_DATE.match((raw or "").strip())
+    if not m:
+        return None
+    try:
+        if m["z"]:
+            tz = UTC
+        elif m["sign"]:
+            off = timedelta(hours=int(m["oh"]), minutes=int(m["om"] or 0))
+            tz = timezone(off if m["sign"] == "+" else -off)
+        else:
+            tz = _IST
+        dt = datetime(int(m["y"]), int(m["mo"] or 1), int(m["d"] or 1), int(m["h"] or 0),
+                      int(m["mi"] or 0), int(m["s"] or 0), tzinfo=tz)
+    except ValueError:  # month 13, hour 25, offset over a day, ...
+        return None
+    return dt.astimezone(UTC)
+
+
 def extract_text(path: Path | bytes, *, ocr_page: Callable[[object, int], str] | None = None,
                  max_pages: int = 200) -> DocText:
     pdf = pdfium.PdfDocument(path)
     try:
         doc = DocText()
+        try:
+            doc.created = parse_pdf_date(pdf.get_metadata_dict().get("CreationDate"))
+        except Exception:  # metadata is a nice-to-have; never fail the text for it
+            doc.created = None
         for i in range(min(len(pdf), max_pages)):
             page = pdf[i]
             try:

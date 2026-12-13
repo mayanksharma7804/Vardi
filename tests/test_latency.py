@@ -134,8 +134,9 @@ def test_detection_latency_from_last_modified():
         s.get(Item, iid).document_sha256 = sha
     _item(s, 6, T0, None)  # no document
     s.flush()
-    lat, skipped = detection_latency(s)
-    assert sorted(lat) == [600.0, 3600.0] and skipped == 3
+    found = detection_latency(s)
+    assert sorted(found.seconds) == [600.0, 3600.0] and found.skipped == 3
+    assert (found.from_header, found.from_pdf) == (2, 0)
     assert "| 2 | 10.0 min | 60.0 min | 60.0 min |" in render_latency(s)
     assert "3 left out as not an upload time" in render_latency(s)
 
@@ -150,3 +151,22 @@ def test_admin_summary_shows_last_day_latency():
     assert sorted(pipeline_latency(s, since=T0 - timedelta(hours=1))) == [30.0, 50.0]
     text = build_admin_summary(s, T0 + timedelta(hours=2))
     assert "Alert latency: p50 30 s, p95 50 s (2 alerts)" in text
+
+
+def test_detection_falls_back_to_pdf_creation_date():
+    s = _session()
+    # 7: no header, created 30 min before first seen; 8: bad header, created 2 h before
+    # 9: header wins over the creation date; 10: creation date after first seen: left out
+    docs = {7: (None, T0 - timedelta(minutes=30)), 8: ("garbage", T0 - timedelta(hours=2)),
+            9: ("Sun, 13 Dec 2026 03:55:00 GMT", T0 - timedelta(days=3)), 10: (None, T0 + timedelta(hours=1))}
+    for iid, (header, created) in docs.items():
+        sha = f"{iid:064d}"
+        s.add(Document(sha256=sha, url=f"https://x/{iid}.pdf", size=1, http_last_modified=header,
+                       pdf_created=created))
+        _item(s, iid, T0, None)
+        s.get(Item, iid).document_sha256 = sha
+    s.flush()
+    found = detection_latency(s)
+    assert sorted(found.seconds) == [300.0, 1800.0, 7200.0] and found.skipped == 1
+    assert (found.from_header, found.from_pdf) == (1, 2)
+    assert "2 from the PDF's creation date instead, an upper bound" in render_latency(s)

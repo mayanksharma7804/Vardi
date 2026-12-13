@@ -44,11 +44,12 @@ def make_table_pdf(pages: list[tuple[list[str], list[list[str]]]], widths: list[
     return _build([_table_ops(h, t, widths) for h, t in pages])
 
 
-def make_pdf(pages: list[list[str]]) -> bytes:
-    return _build([_page_ops(lines) for lines in pages])
+def make_pdf(pages: list[list[str]], *, info: dict[str, str] | None = None) -> bytes:
+    """``info`` becomes the document information dictionary, e.g. {"CreationDate": "D:2026..."}."""
+    return _build([_page_ops(lines) for lines in pages], info)
 
 
-def _build(page_ops: list[list[str]]) -> bytes:
+def _build(page_ops: list[list[str]], info: dict[str, str] | None = None) -> bytes:
     objects: list[bytes] = []
 
     def add(body: bytes) -> int:
@@ -67,6 +68,8 @@ def _build(page_ops: list[list[str]]) -> bytes:
             b"/Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>" % (pages_obj, font, content)
         )
         kids.append(page)
+    info_obj = add(b"<< " + b" ".join(f"/{k} ({_escape(v)})".encode("latin-1") for k, v in info.items())
+                   + b" >>") if info else None
     objects[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R >>" % pages_obj
     objects[pages_obj - 1] = (
         b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids)
@@ -82,6 +85,7 @@ def _build(page_ops: list[list[str]]) -> bytes:
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
     for off in offsets:
         out += b"%010d 00000 n \n" % off
-    out += b"trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
-        len(objects) + 1, catalog, xref)
+    info_ref = b" /Info %d 0 R" % info_obj if info_obj else b""
+    out += b"trailer\n<< /Size %d /Root %d 0 R%s >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1, catalog, info_ref, xref)
     return bytes(out)
