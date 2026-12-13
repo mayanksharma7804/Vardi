@@ -25,6 +25,7 @@ from vardi.fetch.client import FetchError, PoliteFetcher
 from vardi.lists.course import find_course
 from vardi.lists.rows import ListResult, extract_rows
 from vardi.lists.store import LIST_KINDS, save_list
+from vardi.lists.tables import best_result, extract_tables, rows_from_tables
 
 log = logging.getLogger("vardi.enrich")
 _PDF_URL = re.compile(r"(?i)\.pdf(\?|$)")
@@ -72,8 +73,12 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
         en.changes = record_facts(session, lk.key, en.result, document_sha256=en.doc.sha256,
                                   item_id=item.id)
     if item.type in LIST_KINDS:
-        en.list_result = extract_rows(text.texts())
         pages = text.texts()
+        text_res = extract_rows(pages)
+        # Ruled tables survive wrapped names and odd column orders; keep the better reading.
+        tables = await asyncio.to_thread(extract_tables, en.doc.path)
+        table_res = rows_from_tables(tables, heading_text=pages[0] if pages else "") if tables else None
+        en.list_result = best_result(text_res, table_res)
         course = find_course(item.title_raw) or (find_course(pages[0]) if pages else None)
         en.list_doc = save_list(session, item, en.list_result, course=course)
     session.flush()

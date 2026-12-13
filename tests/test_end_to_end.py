@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 import respx
-from pdfgen import make_pdf
+from pdfgen import make_pdf, make_table_pdf
 from sqlalchemy import select
 
 from vardi.config import Source
@@ -104,9 +105,17 @@ MERIT_PDF = make_pdf([[
     "1  2701234  TEST CANDIDATE ONE   451",
     "2  2705551  A. B. SAMPLE         430",
 ]])
+# The same list as a ruled table with Name before Roll: only the table reader gets it.
+MERIT_TABLE_PDF = make_table_pdf([(
+    ["AFCAT 01/2027 merit list (test document) - 2 candidates"],
+    [["S.No", "Name of Candidate", "Roll No", "Total"],
+     ["1", "TEST CANDIDATE ONE", "2701234", "451"],
+     ["2", "A. B. SAMPLE", "2705551", "430"]],
+)], [40, 170, 80, 60])
 
 
-def test_merit_list_reaches_channel_subscriber_and_roll_watcher(tmp_path):
+@pytest.mark.parametrize("merit_pdf", [MERIT_PDF, MERIT_TABLE_PDF], ids=["text", "table"])
+def test_merit_list_reaches_channel_subscriber_and_roll_watcher(tmp_path, merit_pdf):
     from vardi.lists.store import find_everywhere
     from vardi.users.store import subscribe, watch_roll
 
@@ -119,7 +128,7 @@ def test_merit_list_reaches_channel_subscriber_and_roll_watcher(tmp_path):
     with respx.mock:
         respx.get(f"{SITE}/robots.txt").respond(404)
         page = respx.get(SRC.url)
-        respx.get(f"{SITE}/docs/afcat-01-2027-merit.pdf").respond(200, content=MERIT_PDF)
+        respx.get(f"{SITE}/docs/afcat-01-2027-merit.pdf").respond(200, content=merit_pdf)
         sent = respx.post(TG).respond(200, json={"ok": True, "result": {}})
 
         async def go():
