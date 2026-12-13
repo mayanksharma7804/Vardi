@@ -511,7 +511,7 @@ live early matters because latency and accuracy data only start once the watcher
 
 **Phase 6: evaluation and launch** (tooling ✅ done; labels and launch wait on you)
 - Hand-labelled sets with no pre-fill: 60–100 PDFs for fields, 10–15 lists for rows, 300 titles (formats and rules in `eval/labels/README.md`)
-- ✅ `vardi eval [titles|fields|lists|projection|all]`: metrics tables (§10) with baselines; ✅ `vardi latency` (detection from HTTP Last-Modified or PDF CreationDate, pipeline p50/p95) and `vardi competitor` (manual lead/lag log); ✅ `vardi usage` (anonymous counters, 7-day return rate). Optional free LLM fallback comparison not built
+- ✅ `vardi eval [titles|fields|lists|projection|all]`: metrics tables (§10) with baselines; ✅ `vardi latency` (detection from HTTP Last-Modified or PDF CreationDate, pipeline p50/p95) and `vardi competitor` (manual lead/lag log); ✅ `vardi usage` (anonymous counters, 7-day return rate). ✅ optional LLM fallback verifier (`extract/llm_fallback.py`: verbatim quote must be in the PDF and the rules must read the same value from it) and its rules vs rules+LLM eval table; no provider wired in yet (needs your choice of provider, its terms and an API key)
 - README results table, architecture diagram, limitations, demo GIF, launch post
 
 **Phase 7: run and measure (about 3 weeks, 1–2 hours a day)**

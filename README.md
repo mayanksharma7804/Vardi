@@ -36,6 +36,7 @@ listens on a public port except the optional calendar feed behind Caddy.
 
 - **Unofficial.** Vardi can be wrong or late. Every alert links the official PDF; that PDF is the truth.
 - **Abstains instead of guessing.** A date is shown only with high confidence and a page reference, so some alerts carry fewer details than the PDF has.
+- **No LLM by default.** An optional fallback can ask a model for fields the rules missed, but an answer is kept only if its quote is word for word in the PDF and Vardi's own parser reads the same value from it. No provider is configured; only public PDF text would ever be sent.
 - **Eligibility and attempts are indicative.** They come from hand-cited rules; future cycles are projections marked "estimate". Physical and medical standards are not checked.
 - **Lists can be partly read.** When the parsed row count does not match the stated total, the list is marked partial and `/find` says so. "Not found" never means "not selected".
 - **Some entries publish nothing publicly** (for example joining letters sent by email); Vardi says so instead of tracking them.
@@ -46,7 +47,7 @@ listens on a public port except the optional calendar feed behind Caddy.
 
 ## Status
 
-Work in progress. Built and tested (376 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (385 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`

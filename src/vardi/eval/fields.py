@@ -111,6 +111,18 @@ def vardi_extract(pages: list[str], threshold: float = SHOW_THRESHOLD) -> dict[s
     return {k: v.value for k, v in shown.items() if k in FIELDS}
 
 
+def llm_extract(asker, threshold: float = SHOW_THRESHOLD):
+    """Rules first, then the verified LLM fallback for what the rules could not show."""
+    from vardi.extract.llm_fallback import fill_missing
+
+    def predict(pages: list[str]) -> dict[str, Value]:
+        result = extract_fields(pages)
+        fill_missing(result, pages, asker, threshold=threshold)
+        return {k: v.value for k, v in result.shown_fields(threshold).items() if k in FIELDS}
+
+    return predict
+
+
 @dataclass
 class FieldScore:
     labelled: int = 0  # docs with this field labelled
@@ -155,6 +167,7 @@ class FieldReport:
     vardi: dict[str, FieldScore]
     baseline: dict[str, FieldScore]
     wrong: list[tuple[str, str, Value, Value]] = field(default_factory=list)
+    llm: dict[str, FieldScore] | None = None  # rules + verified LLM fallback, when a model was given
 
     def markdown(self) -> str:
         def p(x: float | None) -> str:
@@ -172,14 +185,25 @@ class FieldReport:
         table = md_table(["Field", "Labelled", "In PDF", "Vardi precision@shown", "Vardi coverage",
                           "Vardi wrong shown", "Baseline precision", "Baseline coverage", "Baseline wrong"], rows)
         out = f"### Field extraction ({self.n} PDFs)\n\n{table}\n\nWrong values shown: Vardi {tv}, baseline {tb}."
+        if self.llm is not None:
+            lrows = [[f, p(self.vardi[f].coverage), p(self.llm[f].coverage), p(self.llm[f].precision),
+                      self.llm[f].wrong] for f in FIELDS if self.vardi[f].labelled]
+            tl = sum(s.wrong for s in self.llm.values())
+            out += ("\n\nWith the LLM fallback (answers kept only when the quote is in the PDF and the "
+                    "rules read the same value from it):\n\n"
+                    + md_table(["Field", "Rules coverage", "Rules + LLM coverage", "Rules + LLM precision",
+                                "Rules + LLM wrong"], lrows)
+                    + f"\n\nWrong values shown with the fallback: {tl}.")
         if self.wrong:
             out += "\n\nVardi's wrong values:\n" + "\n".join(
                 f"- {name}: {fname} labelled {gold}, shown {got}" for name, fname, gold, got in self.wrong)
         return out
 
 
-def evaluate_fields(docs: list[LabelledDoc], *, split: str | None = None) -> FieldReport:
+def evaluate_fields(docs: list[LabelledDoc], *, split: str | None = None, asker=None) -> FieldReport:
+    """``asker``: an optional ``FieldAsker`` (LLM client) to compare rules with rules + fallback."""
     docs = [d for d in docs if split is None or d.split == split]
     vardi, wrong = score(docs, vardi_extract)
     base, _ = score(docs, baseline_extract)
-    return FieldReport(len(docs), vardi, base, wrong)
+    llm = score(docs, llm_extract(asker))[0] if asker is not None else None
+    return FieldReport(len(docs), vardi, base, wrong, llm)
