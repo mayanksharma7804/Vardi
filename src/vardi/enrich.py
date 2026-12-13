@@ -19,11 +19,11 @@ from vardi.docs.ocr import cap_low_confidence, make_ocr
 from vardi.docs.store import StoredDoc, download_pdf
 from vardi.docs.text import extract_text
 from vardi.exams.facts import Change, record_facts
-from vardi.exams.linker import link
+from vardi.exams.linker import link, roll_pattern_for
 from vardi.extract.fields import ExtractionResult, extract_fields
 from vardi.fetch.client import FetchError, PoliteFetcher
 from vardi.lists.course import find_course
-from vardi.lists.rows import ListResult
+from vardi.lists.rows import ROLL_DEFAULT, ListResult
 from vardi.lists.store import LIST_KINDS, save_list
 from vardi.lists.tables import extract_tables, read_list
 
@@ -76,7 +76,8 @@ async def enrich_item(session: Session, fetcher: PoliteFetcher, item: Item, *,
         pages = text.texts()
         # Ruled tables survive wrapped names and odd column orders; keep the better reading.
         tables = await asyncio.to_thread(extract_tables, en.doc.path)
-        en.list_result, _reader = read_list(pages, tables)
+        roll = roll_pattern_for(lk.family) if lk is not None else None
+        en.list_result, _reader = read_list(pages, tables, roll_pattern=roll or ROLL_DEFAULT)
         course = find_course(item.title_raw) or (find_course(pages[0]) if pages else None)
         en.list_doc = save_list(session, item, en.list_result, course=course)
     session.flush()

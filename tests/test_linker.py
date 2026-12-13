@@ -41,3 +41,22 @@ def test_unknown_title():
 def test_family_without_cycle_still_links():
     lk = link("AFCAT notification")
     assert lk.family == "afcat" and lk.cycle is None and lk.key == "afcat"
+
+
+def test_roll_pattern_per_family(tmp_path):
+    import pytest
+
+    from vardi.exams.linker import load_families, roll_pattern_for
+
+    cfg = tmp_path / "exams.yaml"
+    cfg.write_text('families:\n  - id: cds\n    aliases: ["CDS"]\n    cycle: roman\n    roll_pattern: "\\\\d{7}"\n'
+                   '  - id: afcat\n    aliases: ["AFCAT"]\n    cycle: slash\n', encoding="utf-8")
+    assert roll_pattern_for("cds", path=cfg) == r"\d{7}"
+    assert roll_pattern_for("afcat", path=cfg) is None
+    assert roll_pattern_for(None, path=cfg) is None and roll_pattern_for("nope", path=cfg) is None
+    bad = tmp_path / "bad.yaml"
+    bad.write_text('families:\n  - id: cds\n    aliases: ["CDS"]\n    cycle: roman\n    roll_pattern: "(\\\\d"\n',
+                   encoding="utf-8")
+    with pytest.raises(ValueError, match="cds: roll_pattern"):
+        load_families(bad)
+    assert roll_pattern_for("cds") is None  # the shipped config sets none yet

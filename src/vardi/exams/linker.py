@@ -27,6 +27,7 @@ class Family:
     id: str
     patterns: tuple[re.Pattern, ...]
     cycle: str
+    roll_pattern: str | None = None  # how this exam's roll numbers look, for list reading
 
 
 @dataclass(frozen=True)
@@ -45,8 +46,21 @@ def load_families(path: Path | None = None) -> tuple[Family, ...]:
     out = []
     for f in data["families"]:
         pats = tuple(re.compile(rf"(?<![A-Za-z]){a}(?![A-Za-z])", re.IGNORECASE) for a in f["aliases"])
-        out.append(Family(f["id"], pats, f["cycle"]))
+        roll = f.get("roll_pattern")
+        if roll is not None:
+            try:
+                re.compile(roll)
+            except re.error as e:
+                raise ValueError(f"{f['id']}: roll_pattern is not a valid regex: {e}") from e
+        out.append(Family(f["id"], pats, f["cycle"], roll))
     return tuple(out)
+
+
+def roll_pattern_for(family_id: str | None, *, path: Path | None = None) -> str | None:
+    """The family's roll-number regex from exams.yaml, or None to use the generic one."""
+    if not family_id:
+        return None
+    return next((f.roll_pattern for f in load_families(path) if f.id == family_id), None)
 
 
 def _year(y: str) -> int:

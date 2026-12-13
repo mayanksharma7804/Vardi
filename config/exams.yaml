@@ -9,6 +9,10 @@
 # Optional lifecycle keys (used by /status):
 #   stages:     ordered stages this family goes through (default: all)
 #   not_public: stages that happen but are never published publicly
+# Optional list key:
+#   roll_pattern: regex for this exam's roll numbers, copied from a real official list
+#                 (e.g. '\d{7}' if every roll number has 7 digits). Without it a generic
+#                 pattern is used: up to 3 capital letters, then 5-10 digits.
 
 families:
   - id: afcat
