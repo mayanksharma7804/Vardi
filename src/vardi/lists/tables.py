@@ -25,7 +25,14 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from vardi.lists.rows import ROLL_DEFAULT, ListResult, Row, _validate, find_stated_total
+from vardi.lists.rows import (
+    ROLL_DEFAULT,
+    ListResult,
+    Row,
+    _validate,
+    extract_rows,
+    find_stated_total,
+)
 
 log = logging.getLogger(__name__)
 
@@ -174,3 +181,15 @@ def best_result(text_res: ListResult, table_res: ListResult | None) -> ListResul
         return (1 if r.status == "ok" else 0, len(r.rows))
 
     return table_res if score(table_res) >= score(text_res) else text_res
+
+
+def read_list(pages: list[str], tables: list[PageTable], *,
+              roll_pattern: str = ROLL_DEFAULT) -> tuple[ListResult, str]:
+    """Both readings of one list; returns the better one and which reader it came from."""
+    text_res = extract_rows(pages, roll_pattern=roll_pattern)
+    if not tables:
+        return text_res, "text"
+    table_res = rows_from_tables(tables, roll_pattern=roll_pattern,
+                                 heading_text=pages[0] if pages else "")
+    best = best_result(text_res, table_res)
+    return best, ("text" if best is text_res else "table")

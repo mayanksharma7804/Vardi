@@ -91,3 +91,21 @@ def test_best_result_prefers_clean_then_more_rows():
 def test_no_tables_in_plain_or_broken_pdf():
     assert extract_tables(make_pdf([["1 2501234 RAHUL KUMAR"]])) == []
     assert extract_tables(b"%PDF-1.4 garbage") == []
+
+
+def test_read_list_says_which_reader_won_and_eval_reports_it():
+    from vardi.eval.lists import GoldRow, LabelledList, evaluate_lists
+    from vardi.lists.tables import read_list
+
+    pages = ["MERIT LIST - 2 candidates\n1 RAHUL KUMAR 2501234 312\n2 PRIYA 2501240 301"]
+    tables = [PageTable(1, [["S.No", "Name", "Roll No", "Total"],
+                            ["1", "RAHUL KUMAR", "2501234", "312"], ["2", "PRIYA", "2501240", "301"]])]
+    res, reader = read_list(pages, tables)
+    assert reader == "table" and res.status == "ok" and res.stated_total == 2
+    assert read_list(pages, [])[1] == "text"
+
+    gold = [GoldRow("2501234", "Rahul Kumar", 1), GoldRow("2501240", "Priya", 1)]
+    report = evaluate_lists([LabelledList("t", pages, gold, tables=tables)])
+    s = report.lists[0]
+    assert (s.reader, s.precision, s.recall, s.names_exact, s.count_check) == ("table", 1.0, 1.0, 2, "pass")
+    assert "| Reader |" in report.markdown() and "| table |" in report.markdown()

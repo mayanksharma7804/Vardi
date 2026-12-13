@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vardi.eval.metrics import md_table, pct
-from vardi.lists.rows import ROLL_DEFAULT, ListResult, extract_rows
+from vardi.lists.rows import ROLL_DEFAULT
+from vardi.lists.tables import PageTable, extract_tables, read_list
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class LabelledList:
     gold: list[GoldRow]
     roll_pattern: str = ROLL_DEFAULT
     labelled_pages: set[int] | None = None
+    tables: list[PageTable] = field(default_factory=list)
 
 
 def _norm_name(s: str) -> str:
@@ -75,7 +77,8 @@ def load_list_labels(label_dir: Path, *, docs_dir: Path | None = None) -> list[L
             raise ValueError(f"{meta_path.name}: {pdf.name} does not match its sha256")
         pages = spec.get("pages")
         out.append(LabelledList(meta_path.stem, extract_text(data).texts(), gold,
-                                spec.get("roll_pattern") or ROLL_DEFAULT, set(pages) if pages else None))
+                                spec.get("roll_pattern") or ROLL_DEFAULT, set(pages) if pages else None,
+                                extract_tables(data)))
     return out
 
 
@@ -88,6 +91,7 @@ class ListScore:
     names_checked: int
     names_exact: int
     count_check: str  # "pass" | "fail" | "no total"
+    reader: str = "text"  # which reading was kept: "text" lines or "table" cells
     problems: list[str] = field(default_factory=list)
     missed: list[str] = field(default_factory=list)
     extra: list[str] = field(default_factory=list)
@@ -102,7 +106,7 @@ class ListScore:
 
 
 def score_list(item: LabelledList) -> ListScore:
-    res: ListResult = extract_rows(item.pages, roll_pattern=item.roll_pattern)
+    res, reader = read_list(item.pages, item.tables, roll_pattern=item.roll_pattern)
     rows = [r for r in res.rows if item.labelled_pages is None or r.page in item.labelled_pages]
     pred = {_norm_roll(r.roll): r for r in rows}
     gold = {g.roll: g for g in item.gold}
@@ -113,7 +117,7 @@ def score_list(item: LabelledList) -> ListScore:
         count = "no total"
     else:
         count = "pass" if res.stated_total == len(res.rows) else "fail"
-    return ListScore(item.name, len(gold), len(pred), len(matched), len(with_name), exact, count,
+    return ListScore(item.name, len(gold), len(pred), len(matched), len(with_name), exact, count, reader,
                      list(res.problems), sorted(gold.keys() - pred.keys()), sorted(pred.keys() - gold.keys()))
 
 
@@ -133,10 +137,10 @@ class ListReport:
             return "–" if x is None else pct(x)
 
         rows = [[s.name, s.gold, s.predicted, p(s.precision), p(s.recall),
-                 f"{s.names_exact}/{s.names_checked}" if s.names_checked else "–", s.count_check]
+                 f"{s.names_exact}/{s.names_checked}" if s.names_checked else "–", s.count_check, s.reader]
                 for s in self.lists]
-        table = md_table(["List", "Rows (labelled)", "Rows found", "Precision", "Recall", "Name exact", "Count check"],
-                         rows)
+        table = md_table(["List", "Rows (labelled)", "Rows found", "Precision", "Recall", "Name exact", "Count check",
+                          "Reader"], rows)
         prec, rec = _rate(self.lists)
         passed = [s for s in self.lists if s.count_check == "pass"]
         checked = [s for s in self.lists if s.count_check != "no total"]
