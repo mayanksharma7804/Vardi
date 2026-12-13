@@ -69,7 +69,7 @@ class Hit:
 
     def render(self, roll: str) -> str:
         where = list_name(self.kind, self.exam_key) + (f", {self.course}" if self.course else "")
-        msg = f"✅ Roll no {roll} is in {where}: {self.name}, page {self.page}"
+        msg = f"✅ Roll no {roll} is in {where}" + (f": {self.name}" if self.name else "") + f", page {self.page}"
         if self.serial is not None:
             msg += f", S.No {self.serial}"
         if self.partial:

@@ -95,6 +95,33 @@ def extract_rows(pages: list[str], *, roll_pattern: str = ROLL_DEFAULT) -> ListR
     return res
 
 
+_SPLIT = re.compile(r"[\s,;|]+")
+
+
+def extract_roll_only(pages: list[str], *, roll_pattern: str = ROLL_DEFAULT) -> ListResult:
+    """Lists that are only a grid of roll numbers (e.g. UPSC written results).
+
+    A page counts only when roll-number lines make up at least half of its lines, so a
+    notice with a phone number or a PIN code is not read as a list. Names are empty.
+    """
+    rx = re.compile(rf"^(?:{roll_pattern})$")
+    rows: list[Row] = []
+    for pno, text in enumerate(pages, start=1):
+        lines = text.splitlines()
+        filled = sum(1 for ln in lines if ln.strip())
+        hits = []
+        for lno, line in enumerate(lines, start=1):
+            toks = [t.upper() for t in _SPLIT.split(line.strip()) if t]
+            if toks and all(rx.match(t) for t in toks):
+                hits.append((lno, toks))
+        if not hits or 2 * len(hits) < filled or sum(len(t) for _, t in hits) < 3:
+            continue
+        rows += [Row(None, tok, "", (), pno, lno) for lno, toks in hits for tok in toks]
+    res = ListResult(rows, find_stated_total("\n".join(pages[:1])) if pages else None)
+    _validate(res)
+    return res
+
+
 def _validate(res: ListResult) -> None:
     rows = res.rows
     if not rows:
@@ -124,7 +151,7 @@ def find_roll(res: ListResult, roll: str, list_name: str) -> Lookup:
     roll = roll.strip().upper()
     for r in res.rows:
         if r.roll.upper() == roll:
-            msg = f"Roll no {roll} is in {list_name}: {r.name}, page {r.page}"
+            msg = f"Roll no {roll} is in {list_name}" + (f": {r.name}" if r.name else "") + f", page {r.page}"
             if r.serial is not None:
                 msg += f", S.No {r.serial}"
             if res.status != "ok":

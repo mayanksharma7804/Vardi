@@ -30,6 +30,7 @@ from vardi.lists.rows import (
     ListResult,
     Row,
     _validate,
+    extract_roll_only,
     extract_rows,
     find_stated_total,
 )
@@ -185,11 +186,20 @@ def best_result(text_res: ListResult, table_res: ListResult | None) -> ListResul
 
 def read_list(pages: list[str], tables: list[PageTable], *,
               roll_pattern: str = ROLL_DEFAULT) -> tuple[ListResult, str]:
-    """Both readings of one list; returns the better one and which reader it came from."""
+    """All readings of one list; returns the best one and which reader it came from.
+
+    "text" lines and "table" cells compete; a bare grid of roll numbers ("rolls") is
+    read only when neither finds any row, so it can never displace a list with names.
+    """
     text_res = extract_rows(pages, roll_pattern=roll_pattern)
-    if not tables:
-        return text_res, "text"
-    table_res = rows_from_tables(tables, roll_pattern=roll_pattern,
-                                 heading_text=pages[0] if pages else "")
-    best = best_result(text_res, table_res)
-    return best, ("text" if best is text_res else "table")
+    best, reader = text_res, "text"
+    if tables:
+        table_res = rows_from_tables(tables, roll_pattern=roll_pattern,
+                                     heading_text=pages[0] if pages else "")
+        best = best_result(text_res, table_res)
+        reader = "text" if best is text_res else "table"
+    if not best.rows:
+        rolls = extract_roll_only(pages, roll_pattern=roll_pattern)
+        if rolls.rows:
+            return rolls, "rolls"
+    return best, reader

@@ -16,7 +16,7 @@ flowchart TD
     P --> C[Classify title<br/>EN + HI rules]
     C --> D[PDF: SHA-256, text, OCR if scanned]
     D --> F[Fields with evidence<br/>abstain when unsure]
-    D --> L[List rows: ruled tables<br/>EN/HI headers, else text lines<br/>count check, DOB dropped]
+    D --> L[List rows: ruled tables<br/>EN/HI headers, text lines,<br/>or a bare roll-number grid<br/>count check, DOB dropped]
     F --> V[Versioned facts<br/>corrigendum diffs]
     V --> O[(Outbox<br/>idempotent)]
     L --> O
@@ -47,7 +47,7 @@ listens on a public port except the optional calendar feed behind Caddy.
 
 ## Status
 
-Work in progress. Built and tested (385 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
+Work in progress. Built and tested (387 tests), not yet deployed. No real eligibility rules are included: `config/entries.yaml` must be filled from official notifications, each rule with a citation (see `config/entries.example.yaml`).
 
 **Watcher**
 - Source registry (`config/sources.yaml`) with validation. Every source is still `verified: false`
